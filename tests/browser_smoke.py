@@ -1,0 +1,46 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import math, shutil
+root=Path(__file__).resolve().parents[1]
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=shutil.which('chromium'),headless=True,args=['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+    for mode, options in [('desktop',{'viewport':{'width':1280,'height':800}}),('touch',{'viewport':{'width':900,'height':600},'has_touch':True,'is_mobile':True})]:
+        page=browser.new_page(**options); errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
+        page.set_content((root/'dist/index.html').read_text());page.wait_for_selector('#game[data-ready=true]',timeout=10000);page.wait_for_timeout(450)
+        assert page.locator('#interact').is_enabled(), mode
+        page.locator('#interact').click();assert page.locator('#dialog').is_visible();assert 'Mira' in page.locator('#dialog-title').inner_text();assert page.locator('#xp').inner_text()=='20';page.locator('#close-dialog').click()
+        page.locator('#interact').click();assert page.locator('#xp').inner_text()=='20';page.locator('#close-dialog').click()
+        def pos():return tuple(float(page.locator('#game').get_attribute('data-'+axis)) for axis in ('x','z'))
+        before=pos()
+        if mode=='desktop':
+            page.keyboard.down('d');page.wait_for_timeout(550);page.keyboard.up('d')
+        else:
+            s=page.locator('#stick');assert s.is_visible();b=s.bounding_box();client=page.context.new_cdp_session(page)
+            x=b['x']+b['width']*.85;y=b['y']+b['height']*.5
+            client.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':1}]});page.wait_for_timeout(550);client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+        after=pos();assert math.dist(before,after)>.25,(mode,before,after)
+        old_yaw=float(page.locator('#game').get_attribute('data-yaw'));page.locator('#rotate-right').click();page.wait_for_timeout(1200);new_yaw=float(page.locator('#game').get_attribute('data-yaw'));assert new_yaw-old_yaw>1.35,(old_yaw,new_yaw)
+        if mode=='desktop':
+            page.locator('#reset').click();page.wait_for_timeout(200)
+            def move_until(keys,axis,target,direction):
+                for key in keys:page.keyboard.down(key)
+                try:
+                    for _ in range(160):
+                        if direction*(pos()[axis]-target)>=0:return
+                        page.wait_for_timeout(50)
+                    raise AssertionError(('navigation',pos(),target))
+                finally:
+                    for key in keys:page.keyboard.up(key)
+            move_until(['w','a'],0,-4.05,-1)
+            move_until(['w','d'],1,-1.45,-1)
+            assert 'เปิดประตู' in page.locator('#interact').inner_text(),pos()
+            page.locator('#interact').click();page.wait_for_timeout(900);assert page.locator('#game').get_attribute('data-door')=='true'
+            move_until(['w','d'],1,-3.1,-1)
+            assert pos()[1]<-3
+            print('door interaction and passage PASS')
+        page.locator('#reset').click();page.wait_for_timeout(150);assert page.locator('#xp').inner_text()=='0';assert page.locator('#progress').inner_text()=='0 / 6';assert not errors,errors
+        # Capture actual game rendering, not concept art.
+        page.wait_for_timeout(600);page.screenshot(path=str(root/('screenshot-'+mode+'.png')))
+        print(f'{mode} ({page.locator("#game").get_attribute("data-renderer")}): ready, interaction, XP deduplication, movement, reset, no JS errors PASS')
+        page.close()
+    browser.close()
