@@ -1,0 +1,16 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNavigation,segmentClear} from '../src/navigation.mjs';
+import {createPatrols,PATROLS,npcDialogue} from '../src/npc.mjs';
+import {boxes,door} from '../src/world.mjs';
+const start={x:-2,z:0},goal={x:2,z:0},barrier=[{x:0,z:0,w:.3,d:3}];
+test('direct unobstructed route',()=>assert.deepEqual(createNavigation([]).find(start,goal),[goal]));
+test('A star finds a detour around wall',()=>{const p=createNavigation(barrier).find(start,goal);assert.ok(p?.length>1);let a=start;for(const b of p){assert.ok(segmentClear(a,b,barrier));a=b;}assert.deepEqual(p.at(-1),goal);});
+test('unreachable goal returns null',()=>assert.equal(createNavigation([{x:0,z:0,w:.3,d:20}]).find(start,goal),null));
+test('blocked and invalid destinations rejected',()=>{const n=createNavigation(barrier);assert.equal(n.find(start,{x:0,z:0}),null);assert.equal(n.find(start,{x:NaN,z:0}),null);assert.equal(n.find(start,{x:99,z:0}),null);});
+test('all patrol legs exist in actual office',()=>{const n=createNavigation([...boxes,door.collider]);for(const a of PATROLS)for(let i=0;i<a.points.length;i++)assert.ok(n.find(a.points[i],a.points[(i+1)%a.points.length]),a.id);});
+test('patrol movement and wall clearance',()=>{const s=createPatrols(boxes,door);for(let i=0;i<250;i++){s.tick(.05,{x:0,z:3.1});for(const a of s.agents)assert.ok(segmentClear(a,a,[...boxes,door.collider]),a.id);}assert.ok(s.agents.every(a=>a.travel>2));});
+test('nearby player stops and faces NPC',()=>{const s=createPatrols(boxes,door),a=s.agents[0],p={x:a.x+1,z:a.z};for(let i=0;i<20;i++)s.tick(.05,p);assert.equal(a.mode,'greet');assert.equal(a.travel,0);assert.ok(Math.abs(a.angle-Math.PI/2)<.01);});
+test('NPC resumes after player leaves',()=>{const s=createPatrols(boxes,door),a=s.agents[0];s.tick(.1,{x:a.x+1,z:a.z});for(let i=0;i<30;i++)s.tick(.05,{x:0,z:3});assert.ok(a.travel>.3);});
+test('paused simulation and reset preserve initial positions',()=>{const s=createPatrols(boxes,door),a=s.agents[0];s.tick(.2,{x:0,z:0},true);assert.equal(a.travel,0);for(let i=0;i<50;i++)s.tick(.05,{x:0,z:0});s.reset();assert.equal(a.travel,0);assert.equal(a.x,PATROLS[0].points[0].x);});
+test('NPCs yield to one another',()=>{const d=[{id:'a',name:'A',speed:1,points:[{x:-1,z:0},{x:1,z:0}]},{id:'b',name:'B',speed:1,points:[{x:1,z:0},{x:-1,z:0}]}];const s=createPatrols([],{collider:{x:10,z:10,w:.1,d:.1}},d);for(let i=0;i<100;i++){s.tick(.05,{x:5,z:5});assert.ok(Math.hypot(s.agents[0].x-s.agents[1].x,s.agents[0].z-s.agents[1].z)>=.65-1e-8);}});
+test('dialogue branches contain relevant guidance',()=>{assert.ok(npcDialogue(PATROLS[0],'work').includes('Kai'));assert.ok(npcDialogue(PATROLS[0],'help').includes('AI Lab'));});

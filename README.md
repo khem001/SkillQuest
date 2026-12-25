@@ -1,5 +1,5 @@
-# SkillQuest — Office Quest / Build 005
+# SkillQuest — Office Quest / Build 006
 
-Retains the complete AI Lab quest, Three.js + Rapier, six rooms, local saves and minimap. Adds persistent Low/Medium/High presets, rounded instanced character/furniture geometry, adjusted lighting, and camera-based wall cutaways that preserve physics. Low disables shadows and rounded geometry; Medium caps pixel ratio at 1.25 and uses 512 shadow maps; High allows 1.75 and 1024. These are presets, not measured FPS guarantees. NPCs remain stationary; dynamic navigation and real-device verification are not included.
+Retains Build 005 graphics presets, wall cutaways, Three.js/Rapier, minimap, saves and complete AI Lab mission. Adds two mobile staff NPCs, Kai and Lin, with scheduled patrols, A* static obstacle navigation, proximity greeting, walking animations, player/NPC separation, dynamic player collision and two dialogue choices. Six original quest NPCs stay at their stations so missions remain discoverable. Roaming staff yield to nearby players and one another; they do not dynamically plan around moving actors or use AI APIs. Dialogue choices give guidance without awarding duplicate exploration XP.
 
-Node 22: npm install, npm run check, open dist/index.html. CI tests real engine backends, graphics preference persistence and the existing AI Lab mission. GitHub Pages deployment is separate. No company catalog or personal data included.
+Node 22: npm install, npm run check, open dist/index.html. CI covers route validity, patrol lifecycle, dynamic colliders and existing browser regression. Physical device testing and Pages publishing remain outstanding. No company or personal data included.

@@ -11,6 +11,8 @@ with sync_playwright() as p:
             assert page.locator('#game').get_attribute('data-renderer')=='three', mode
             assert page.locator('#game').get_attribute('data-physics')=='rapier', mode
             assert page.locator('#minimap').is_visible(), mode
+            page.wait_for_function("() => document.querySelector('#game').dataset.npcCount==='2' && Number(document.querySelector('#game').dataset.npcTravel)>.30",timeout=15000)
+            assert page.locator('.npc-marker').count()==2
             assert page.locator('#game').get_attribute('data-quality')=='medium'
             page.locator('#graphics').select_option('low')
             page.wait_for_function("() => document.querySelector('#game').dataset.quality==='low'")
@@ -22,7 +24,9 @@ with sync_playwright() as p:
             page.locator('#graphics').select_option('medium')
             page.wait_for_timeout(450)
             assert page.locator('#interact').is_enabled(), mode
-            page.locator('#interact').click();assert page.locator('#dialog').is_visible();assert 'Mira' in page.locator('#dialog-title').inner_text();assert page.locator('#xp').inner_text()=='20';page.locator('#close-dialog').click()
+            page.locator('#interact').click();assert page.locator('#dialog').is_visible();assert 'Mira' in page.locator('#dialog-title').inner_text();assert page.locator('#xp').inner_text()=='20'
+            travel=page.locator('#game').get_attribute('data-npc-travel');page.wait_for_timeout(500);assert page.locator('#game').get_attribute('data-npc-travel')==travel,'NPCs should pause during dialogue'
+            page.locator('#close-dialog').click()
             page.locator('#interact').click();assert page.locator('#xp').inner_text()=='20';page.locator('#close-dialog').click()
             def pos():return tuple(float(page.locator('#game').get_attribute('data-'+axis)) for axis in ('x','z'))
             page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000);page.wait_for_timeout(450);assert page.locator('#xp').inner_text()=='20', 'save reload'
