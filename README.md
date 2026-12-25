@@ -1,5 +1,5 @@
-# SkillQuest — Office Quest / Build 004
+# SkillQuest — Office Quest / Build 005
 
-Three.js + Rapier, six rooms, NPC greetings, camera, touch and keyboard controls, live minimap, local exploration saves. The first AI Lab mission is a command-order puzzle with contextual hints, robot delivery, unique rewards and persistent quest state. See docs/ai-lab-quest.md.
+Retains the complete AI Lab quest, Three.js + Rapier, six rooms, local saves and minimap. Adds persistent Low/Medium/High presets, rounded instanced character/furniture geometry, adjusted lighting, and camera-based wall cutaways that preserve physics. Low disables shadows and rounded geometry; Medium caps pixel ratio at 1.25 and uses 512 shadow maps; High allows 1.75 and 1024. These are presets, not measured FPS guarantees. NPCs remain stationary; dynamic navigation and real-device verification are not included.
 
-Node 22: npm install, npm run check, open dist/index.html. GitHub Actions runs browser tests on Ubuntu 24.04 and uploads a standalone HTML build after success. ?legacy is diagnostic only. No company data is included. Physical tablet testing, graphics polish, dynamic NPC navigation and Pages publishing remain outstanding.
+Node 22: npm install, npm run check, open dist/index.html. CI tests real engine backends, graphics preference persistence and the existing AI Lab mission. GitHub Pages deployment is separate. No company catalog or personal data included.

@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {PRESETS,normalizePreset,loadGraphics,saveGraphics,pixelRatioFor,wallOccludes,wallHeight} from '../src/graphics.mjs';
+test('valid graphics presets and safe default',()=>{for(const p of Object.keys(PRESETS))assert.equal(normalizePreset(p),p);assert.equal(normalizePreset('invalid'),'medium');assert.equal(normalizePreset('__proto__'),'medium');});
+test('graphics preferences persist',()=>{let v;const s={getItem:()=>v,setItem:(k,x)=>v=x};assert.equal(loadGraphics(s),'medium');assert.equal(saveGraphics(s,'high'),'high');assert.equal(loadGraphics(s),'high');});
+test('graphics storage failure is harmless',()=>{const s={getItem(){throw Error()},setItem(){throw Error()}};assert.equal(loadGraphics(s),'medium');assert.equal(saveGraphics(s,'low'),'low');});
+test('pixel ratio respects both device and preset',()=>{assert.equal(pixelRatioFor('low',3),.85);assert.equal(pixelRatioFor('high',1),1);assert.equal(pixelRatioFor('medium',NaN),1);});
+test('low quality disables shadows and rounded geometry',()=>{assert.equal(PRESETS.low.shadowSize,0);assert.equal(PRESETS.low.rounded,false);});
+const wall=[0,.65,.3,3,1.3,.2,0x123456,0];
+test('foreground wall can obscure player',()=>assert.equal(wallOccludes(wall,{x:0,z:0},0),true));
+test('wall behind player does not obscure',()=>assert.equal(wallOccludes(wall,{x:0,z:0},Math.PI),false));
+test('distant wall below line of sight stays intact',()=>assert.equal(wallOccludes([0,.65,4,3,1.3,.2],{x:0,z:0},0),false));
+test('wall cutaway preserves footprint and does not mutate world',()=>{const reduced=wallHeight(wall,true);assert.equal(reduced[4],.15);assert.equal(reduced[3],wall[3]);assert.equal(reduced[5],wall[5]);assert.equal(wall[4],1.3);assert.equal(wallHeight(wall,false),wall);});

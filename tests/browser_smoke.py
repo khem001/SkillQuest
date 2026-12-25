@@ -11,6 +11,16 @@ with sync_playwright() as p:
             assert page.locator('#game').get_attribute('data-renderer')=='three', mode
             assert page.locator('#game').get_attribute('data-physics')=='rapier', mode
             assert page.locator('#minimap').is_visible(), mode
+            assert page.locator('#game').get_attribute('data-quality')=='medium'
+            page.locator('#graphics').select_option('low')
+            page.wait_for_function("() => document.querySelector('#game').dataset.quality==='low'")
+            page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+            assert page.locator('#graphics').input_value()=='low'
+            page.locator('#graphics').select_option('high')
+            page.wait_for_function("() => document.querySelector('#game').dataset.quality==='high'")
+            page.wait_for_timeout(250)
+            page.locator('#graphics').select_option('medium')
+            page.wait_for_timeout(450)
             assert page.locator('#interact').is_enabled(), mode
             page.locator('#interact').click();assert page.locator('#dialog').is_visible();assert 'Mira' in page.locator('#dialog-title').inner_text();assert page.locator('#xp').inner_text()=='20';page.locator('#close-dialog').click()
             page.locator('#interact').click();assert page.locator('#xp').inner_text()=='20';page.locator('#close-dialog').click()
