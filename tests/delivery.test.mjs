@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {ROUTE,newDelivery,stepDelivery} from '../src/quests/delivery.mjs';import {boxes,door} from '../src/world.mjs';import {blocked} from '../src/logic.mjs';
+test('delivery route is clear even with AI gate closed',()=>{for(let i=1;i<ROUTE.length;i++){const a=ROUTE[i-1],b=ROUTE[i],n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.1);for(let k=0;k<=n;k++)assert.equal(blocked(a.x+(b.x-a.x)*k/n,a.z+(b.z-a.z)*k/n,[...boxes,door.collider],.18),false,'route segment '+i);}});
+test('delivery moves and finishes exactly at meeting room',()=>{const p=newDelivery();stepDelivery(p,1);assert.ok(p.x>ROUTE[0].x&&!p.done);stepDelivery(p,100);assert.equal(p.done,true);assert.equal(p.x,5.4);assert.equal(p.z,-3.7);});
+test('delivery ignores invalid distances',()=>{const p=newDelivery();stepDelivery(p,-1);stepDelivery(p,NaN);assert.deepEqual(p,newDelivery());});

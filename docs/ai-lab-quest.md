@@ -1,5 +1,3 @@
-# AI Lab — Robot Delivery Quest (Build 004 preparation)
+# AI Lab — Robot Delivery Quest (Build 004)
 
-The first playable quest is a command-order puzzle, not a multiple-choice quiz. The player accepts a task from Byte, arranges five commands, validates the sequence and watches a robot delivery. Wrong orders provide a contextual hint and can be retried. Rewards are granted only after the delivery finishes: 100 player XP, 30 AI skill XP and 50 coins. This is a game score rather than a qualification or proof of professional skill.
-
-This commit contains the pure quest state machine and unit tests only. The UI, robot animation/path, progress migration and reward HUD must be integrated after Build 003 browser validation. No course catalog is included.
+Accept Byte's mission, assemble five commands by tapping, submit, retry on a wrong order and observe a moving delivery robot. Once the robot reaches Meeting Room, talk to Byte to claim 100 XP, 30 AI Skill XP and 50 Coins. Progress and claims are persisted separately from exploration. Reset clears both. The robot follows a tested fixed route through the existing office, not dynamic NPC pathfinding. No AI calls or company catalog. Browser and unit tests cover the full quest. Game scores are not professional qualifications.

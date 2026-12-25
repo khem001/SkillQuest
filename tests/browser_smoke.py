@@ -42,6 +42,32 @@ with sync_playwright() as p:
             move_until(['w','d'],1,-3.1,-1)
             assert pos()[1]<-3
             print('door interaction and passage PASS')
+            move_until(['w','a'],0,-5.1,-1)
+            page.locator('#interact').click()
+            assert 'Byte' in page.locator('#dialog-title').inner_text(),pos()
+            page.locator('[data-command=accept]').click()
+            for cmd in ['confirm','deliver','verify','collect','destination']:
+                page.locator('[data-command='+cmd+']').click()
+            page.locator('[data-command=submit]').click()
+            assert page.locator('#command-hint').inner_text()
+            assert page.locator('#game').get_attribute('data-ai-phase')=='active'
+            page.locator('[data-command=clear]').click()
+            for cmd in ['destination','collect','verify','deliver','confirm']:
+                page.locator('[data-command='+cmd+']').click()
+            page.locator('[data-command=submit]').click()
+            page.wait_for_selector('#game[data-ai-phase=completed]',timeout=90000)
+            assert page.locator('#xp').inner_text()=='10'
+            page.locator('#interact').click()
+            page.locator('[data-command=claim]').click()
+            assert page.locator('#xp').inner_text()=='110'
+            assert page.locator('#coins').inner_text()=='50'
+            assert page.locator('#ai-skill').inner_text()=='30'
+            assert page.locator('[data-command=claim]').count()==0
+            page.locator('#close-dialog').click()
+            page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+            assert page.locator('#xp').inner_text()=='110'
+            assert page.locator('#game').get_attribute('data-ai-claimed')=='true'
+            print('AI Lab quest wrong-order retry, robot delivery, reward and persistent save PASS')
         page.locator('#reset').click();page.wait_for_timeout(150);assert page.locator('#xp').inner_text()=='0';assert page.locator('#progress').inner_text()=='0 / 6';assert not errors,errors
         # Capture actual game rendering, not concept art.
         page.wait_for_timeout(600);page.screenshot(path=str(root/('screenshot-'+mode+'.png')))
