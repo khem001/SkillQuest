@@ -6,71 +6,82 @@ with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,args=['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     for mode, options in [('desktop',{'viewport':{'width':1280,'height':800}}),('touch',{'viewport':{'width':900,'height':600},'has_touch':True,'is_mobile':True})]:
         page=browser.new_page(**options); errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
-        page.goto((root/'dist/index.html').as_uri());page.wait_for_selector('#game[data-ready=true]',timeout=30000);page.wait_for_timeout(450)
-        assert page.locator('#game').get_attribute('data-renderer')=='three', mode
-        assert page.locator('#game').get_attribute('data-physics')=='rapier', mode
-        assert page.locator('#minimap').is_visible(), mode
-        assert page.locator('#interact').is_enabled(), mode
-        page.locator('#interact').click();assert page.locator('#dialog').is_visible();assert 'Mira' in page.locator('#dialog-title').inner_text();assert page.locator('#xp').inner_text()=='20';page.locator('#close-dialog').click()
-        page.locator('#interact').click();assert page.locator('#xp').inner_text()=='20';page.locator('#close-dialog').click()
-        def pos():return tuple(float(page.locator('#game').get_attribute('data-'+axis)) for axis in ('x','z'))
-        page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000);page.wait_for_timeout(450);assert page.locator('#xp').inner_text()=='20', 'save reload'
-        before=pos()
-        if mode=='desktop':
-            page.keyboard.down('d');page.wait_for_timeout(550);page.keyboard.up('d')
-        else:
-            s=page.locator('#stick');assert s.is_visible();b=s.bounding_box();client=page.context.new_cdp_session(page)
-            x=b['x']+b['width']*.85;y=b['y']+b['height']*.5
-            client.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':1}]});page.wait_for_timeout(550);client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
-        after=pos();assert math.dist(before,after)>.25,(mode,before,after)
-        old_yaw=float(page.locator('#game').get_attribute('data-yaw'));page.locator('#rotate-right').click();page.wait_for_timeout(1200);new_yaw=float(page.locator('#game').get_attribute('data-yaw'));assert new_yaw-old_yaw>1.35,(old_yaw,new_yaw)
-        if mode=='desktop':
-            page.locator('#reset').click();page.wait_for_timeout(200)
-            def move_until(keys,axis,target,direction):
-                for key in keys:page.keyboard.down(key)
-                try:
-                    for _ in range(160):
-                        if direction*(pos()[axis]-target)>=0:return
-                        page.wait_for_timeout(50)
-                    raise AssertionError(('navigation',pos(),target))
-                finally:
-                    for key in keys:page.keyboard.up(key)
-            move_until(['w','a'],0,-4.05,-1)
-            move_until(['w','d'],1,-1.45,-1)
-            assert 'เปิดประตู' in page.locator('#interact').inner_text(),pos()
-            page.locator('#interact').click();page.wait_for_timeout(900);assert page.locator('#game').get_attribute('data-door')=='true'
-            move_until(['w','d'],1,-3.1,-1)
-            assert pos()[1]<-3
-            print('door interaction and passage PASS')
-            move_until(['w','a'],0,-5.1,-1)
-            page.locator('#interact').click()
-            assert 'Byte' in page.locator('#dialog-title').inner_text(),pos()
-            page.locator('[data-command=accept]').click()
-            for cmd in ['confirm','deliver','verify','collect','destination']:
-                page.locator('[data-command='+cmd+']').click()
-            page.locator('[data-command=submit]').click()
-            assert page.locator('#command-hint').inner_text()
-            assert page.locator('#game').get_attribute('data-ai-phase')=='active'
-            page.locator('[data-command=clear]').click()
-            for cmd in ['destination','collect','verify','deliver','confirm']:
-                page.locator('[data-command='+cmd+']').click()
-            page.locator('[data-command=submit]').click()
-            page.wait_for_selector('#game[data-ai-phase=completed]',timeout=90000)
-            assert page.locator('#xp').inner_text()=='10'
-            page.locator('#interact').click()
-            page.locator('[data-command=claim]').click()
-            assert page.locator('#xp').inner_text()=='110'
-            assert page.locator('#coins').inner_text()=='50'
-            assert page.locator('#ai-skill').inner_text()=='30'
-            assert page.locator('[data-command=claim]').count()==0
-            page.locator('#close-dialog').click()
-            page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
-            assert page.locator('#xp').inner_text()=='110'
-            assert page.locator('#game').get_attribute('data-ai-claimed')=='true'
-            print('AI Lab quest wrong-order retry, robot delivery, reward and persistent save PASS')
-        page.locator('#reset').click();page.wait_for_timeout(150);assert page.locator('#xp').inner_text()=='0';assert page.locator('#progress').inner_text()=='0 / 6';assert not errors,errors
-        # Capture actual game rendering, not concept art.
-        page.wait_for_timeout(600);page.screenshot(path=str(root/('screenshot-'+mode+'.png')))
-        print(f'{mode} ({page.locator("#game").get_attribute("data-renderer")}): ready, interaction, XP deduplication, movement, reset, no JS errors PASS')
+        try:
+            page.goto((root/'dist/index.html').as_uri());page.wait_for_selector('#game[data-ready=true]',timeout=30000);page.wait_for_timeout(450)
+            assert page.locator('#game').get_attribute('data-renderer')=='three', mode
+            assert page.locator('#game').get_attribute('data-physics')=='rapier', mode
+            assert page.locator('#minimap').is_visible(), mode
+            assert page.locator('#interact').is_enabled(), mode
+            page.locator('#interact').click();assert page.locator('#dialog').is_visible();assert 'Mira' in page.locator('#dialog-title').inner_text();assert page.locator('#xp').inner_text()=='20';page.locator('#close-dialog').click()
+            page.locator('#interact').click();assert page.locator('#xp').inner_text()=='20';page.locator('#close-dialog').click()
+            def pos():return tuple(float(page.locator('#game').get_attribute('data-'+axis)) for axis in ('x','z'))
+            page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000);page.wait_for_timeout(450);assert page.locator('#xp').inner_text()=='20', 'save reload'
+            before=pos()
+            if mode=='desktop':
+                page.keyboard.down('d')
+                try:page.wait_for_function("p => Math.hypot(Number(document.querySelector('#game').dataset.x)-p[0],Number(document.querySelector('#game').dataset.z)-p[1])>.35",arg=list(before),timeout=10000)
+                finally:page.keyboard.up('d')
+            else:
+                s=page.locator('#stick');assert s.is_visible();b=s.bounding_box();client=page.context.new_cdp_session(page)
+                x=b['x']+b['width']*.85;y=b['y']+b['height']*.5
+                client.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y,'id':1}]})
+                try:page.wait_for_function("p => Math.hypot(Number(document.querySelector('#game').dataset.x)-p[0],Number(document.querySelector('#game').dataset.z)-p[1])>.35",arg=list(before),timeout=10000)
+                finally:client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+            after=pos();assert math.dist(before,after)>.25,(mode,before,after)
+            old_yaw=float(page.locator('#game').get_attribute('data-yaw'));page.locator('#rotate-right').click()
+            page.wait_for_function("target => Math.abs(Number(document.querySelector('#game').dataset.yaw)-target)<.03",arg=old_yaw+math.pi/2,timeout=10000)
+            new_yaw=float(page.locator('#game').get_attribute('data-yaw'));assert abs(new_yaw-old_yaw-math.pi/2)<.03,(old_yaw,new_yaw)
+            if mode=='desktop':
+                page.locator('#reset').click();page.wait_for_timeout(200)
+                def move_until(keys,axis,target,direction):
+                    for key in keys:page.keyboard.down(key)
+                    try:
+                        for _ in range(160):
+                            if direction*(pos()[axis]-target)>=0:return
+                            page.wait_for_timeout(50)
+                        raise AssertionError(('navigation',pos(),target))
+                    finally:
+                        for key in keys:page.keyboard.up(key)
+                move_until(['w','a'],0,-4.05,-1)
+                move_until(['w','d'],1,-1.45,-1)
+                assert 'เปิดประตู' in page.locator('#interact').inner_text(),pos()
+                page.locator('#interact').click();page.wait_for_function("() => Number(document.querySelector('#game').dataset.doorProgress)>.99",timeout=10000);assert page.locator('#game').get_attribute('data-door')=='true'
+                move_until(['w','d'],1,-3.1,-1)
+                assert pos()[1]<-3
+                print('door interaction and passage PASS')
+                move_until(['w','a'],0,-5.1,-1)
+                page.locator('#interact').click()
+                assert 'Byte' in page.locator('#dialog-title').inner_text(),pos()
+                page.locator('[data-command=accept]').click()
+                for cmd in ['confirm','deliver','verify','collect','destination']:
+                    page.locator('[data-command='+cmd+']').click()
+                page.locator('[data-command=submit]').click()
+                assert page.locator('#command-hint').inner_text()
+                assert page.locator('#game').get_attribute('data-ai-phase')=='active'
+                page.locator('[data-command=clear]').click()
+                for cmd in ['destination','collect','verify','deliver','confirm']:
+                    page.locator('[data-command='+cmd+']').click()
+                page.locator('[data-command=submit]').click()
+                page.wait_for_selector('#game[data-ai-phase=completed]',timeout=90000)
+                assert page.locator('#xp').inner_text()=='10'
+                page.locator('#interact').click()
+                page.locator('[data-command=claim]').click()
+                assert page.locator('#xp').inner_text()=='110'
+                assert page.locator('#coins').inner_text()=='50'
+                assert page.locator('#ai-skill').inner_text()=='30'
+                assert page.locator('[data-command=claim]').count()==0
+                page.locator('#close-dialog').click()
+                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+                assert page.locator('#xp').inner_text()=='110'
+                assert page.locator('#game').get_attribute('data-ai-claimed')=='true'
+                print('AI Lab quest wrong-order retry, robot delivery, reward and persistent save PASS')
+            page.locator('#reset').click();page.wait_for_timeout(150);assert page.locator('#xp').inner_text()=='0';assert page.locator('#progress').inner_text()=='0 / 6';assert not errors,errors
+            # Capture actual game rendering, not concept art.
+            page.wait_for_timeout(600);page.screenshot(path=str(root/('screenshot-'+mode+'.png')))
+            print(f'{mode} ({page.locator("#game").get_attribute("data-renderer")}): ready, interaction, XP deduplication, movement, reset, no JS errors PASS')
+        except Exception:
+            print('Browser diagnostics:',mode,'errors:',errors,'game:',page.locator('#game').evaluate('(e) => ({...e.dataset})'))
+            page.screenshot(path=str(root/('failure-'+mode+'.png')))
+            raise
         page.close()
     browser.close()
