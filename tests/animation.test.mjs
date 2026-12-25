@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {damp,turn,screenVector,animateMotion,canToggleDoor} from '../src/animation.mjs';import {door,boxes,npcs} from '../src/world.mjs';import {blocked,advance} from '../src/logic.mjs';
+test('camera smoothing independent of frame subdivision',()=>assert.ok(Math.abs(damp(damp(0,10,9,.1),10,9,.1)-damp(0,10,9,.2))<1e-9));
+test('shortest rotation across wrap',()=>assert.ok(turn(3.1,-3.1,16,.1)>3.1));
+test('camera aligned movement',()=>{let [x,z]=screenVector(1,0,Math.PI/4);assert.ok(Math.abs(x-Math.SQRT1_2)<1e-9&&Math.abs(z+Math.SQRT1_2)<1e-9);});
+test('rotated camera input',()=>{let [x,z]=screenVector(1,0,3*Math.PI/4);assert.ok(x<0&&z<0);});
+test('run animation blends',()=>{let m={blend:0,run:0,phase:0};animateMotion(m,5.8,.2);assert.ok(m.run>.7&&m.blend>.8&&m.phase>0);});
+test('idle restores pose',()=>{let m={blend:1,run:1,phase:0};animateMotion(m,0,1);assert.ok(m.blend<.001&&m.run<.001);});
+test('door blocks when closed',()=>assert.ok(advance({x:door.x,z:-1.8},0,-1.6,[door.collider]).z>-2.25));
+test('open door passage clear',()=>assert.ok(advance({x:door.x,z:-1.8},0,-1.6,boxes).z<-3));
+test('door cannot close on player',()=>assert.equal(canToggleDoor({x:door.x,z:door.z},{...door,open:true},boxes,blocked),false));
+test('door can open',()=>assert.equal(canToggleDoor({x:door.x,z:door.z},door,boxes,blocked),true));
+test('six named NPCs',()=>assert.equal(new Set(npcs.map(n=>n.name)).size,6));
