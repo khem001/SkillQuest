@@ -3,7 +3,7 @@ from playwright.sync_api import sync_playwright
 import math, shutil
 root=Path(__file__).resolve().parents[1]
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path=shutil.which('chromium'),headless=True,args=['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+    browser=p.chromium.launch(headless=True,args=['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     for mode, options in [('desktop',{'viewport':{'width':1280,'height':800}}),('touch',{'viewport':{'width':900,'height':600},'has_touch':True,'is_mobile':True})]:
         page=browser.new_page(**options); errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
         page.set_content((root/'dist/index.html').read_text());page.wait_for_selector('#game[data-ready=true]',timeout=10000);page.wait_for_timeout(450)
