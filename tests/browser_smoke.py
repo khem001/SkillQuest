@@ -6,11 +6,15 @@ with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,args=['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     for mode, options in [('desktop',{'viewport':{'width':1280,'height':800}}),('touch',{'viewport':{'width':900,'height':600},'has_touch':True,'is_mobile':True})]:
         page=browser.new_page(**options); errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
-        page.set_content((root/'dist/index.html').read_text());page.wait_for_selector('#game[data-ready=true]',timeout=10000);page.wait_for_timeout(450)
+        page.goto((root/'dist/index.html').as_uri());page.wait_for_selector('#game[data-ready=true]',timeout=30000);page.wait_for_timeout(450)
+        assert page.locator('#game').get_attribute('data-renderer')=='three', mode
+        assert page.locator('#game').get_attribute('data-physics')=='rapier', mode
+        assert page.locator('#minimap').is_visible(), mode
         assert page.locator('#interact').is_enabled(), mode
         page.locator('#interact').click();assert page.locator('#dialog').is_visible();assert 'Mira' in page.locator('#dialog-title').inner_text();assert page.locator('#xp').inner_text()=='20';page.locator('#close-dialog').click()
         page.locator('#interact').click();assert page.locator('#xp').inner_text()=='20';page.locator('#close-dialog').click()
         def pos():return tuple(float(page.locator('#game').get_attribute('data-'+axis)) for axis in ('x','z'))
+        page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000);page.wait_for_timeout(450);assert page.locator('#xp').inner_text()=='20', 'save reload'
         before=pos()
         if mode=='desktop':
             page.keyboard.down('d');page.wait_for_timeout(550);page.keyboard.up('d')

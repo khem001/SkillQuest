@@ -1,20 +1,9 @@
-# SkillQuest — Office Quest / Build 002
+# SkillQuest — Office Quest / Build 003 (engine migration)
 
-Offline playable prototype; procedural low-poly geometry, no external assets or API calls. This release extends Build 001 rather than replacing its game logic.
+Build 003 preserves the six rooms, exploration XP, NPCs and interactive AI Lab door. Three.js uses instanced geometry, lighting and shadows. Rapier resolves planar player movement using a kinematic character controller. A live minimap and local progress save are included. A legacy renderer is available when WebGL2 is absent, and the explicit ?legacy parameter selects the old renderer and collision system for diagnosis.
 
-## Play
-Node 20+: run `npm run build`, then open `dist/index.html` in a browser. The standalone file contains all runtime code. WASD/arrows move; Shift runs; E interacts with nearby NPC stations or the AI Lab gate; Q/R or the on-screen arrows rotate the camera; +/- or mouse wheel zoom. Touch devices show a joystick and run button. Reset clears exploration XP and resets the player, camera and gate. No persistent save yet.
-
-## Changes
-- Six named NPCs, contextual greeting dialogue and nearby facing.
-- Layered procedural character geometry, idle/walk/run animation blend driven by actual movement speed.
-- Smoothed zoom and quarter-turn camera rotation with camera-relative movement.
-- AI Lab sliding door with dynamic collision, blocked closing when player occupies its opening.
-- Additional plants, windows, room markers and decorative props.
-- Original six exploration stations and duplicate-XP prevention retained.
-
-## Build and test
-Node 20+; no npm dependencies. `npm run check` runs syntax checks, unit tests and standalone build. Browser smoke: `python -m pip install playwright==1.51.0`, `python -m playwright install --with-deps chromium`, `python tests/browser_smoke.py`. The included GitHub Actions workflow runs these checks and uploads the build.
+## Build
+Node 22: npm install, npm run check, then open dist/index.html. The build bundles assets and WASM into a standalone HTML file. The CI workflow pins Ubuntu 24.04 and uses Playwright-managed Chromium. It checks both actual Three.js and Rapier backends, movement, door interaction and saved progress. CI artifacts contain HTML and game screenshots. No company catalog or player personal data is included.
 
 ## Limitations
-Local headless Chromium used the Canvas 3D projection fallback; native WebGL, Android/iOS devices, sustained performance and visual quality have not been validated. Three.js/Rapier are not yet integrated. NPCs are stationary and dialogue is introductory; no full puzzle engine or persistent save yet. Only AI Lab has a working sliding door. No course catalog/company data included.
+Progress is local to the browser and saves visited stations, not character position. No online account or full puzzle system yet. Visual quality, memory, thermal behavior and touch controls on physical devices require device testing. GitHub Pages requires repository setup and successful release validation.
