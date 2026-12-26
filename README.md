@@ -1,5 +1,5 @@
-# SkillQuest — Office Quest / Build 013
+# SkillQuest — Office Quest / Build 014
 
-Adds local Learning Path recommendations for AI, Data, Design and Communication. Import an authorized FutureSkill course catalog CSV via the game; only published, recommendation-ready B2C courses with standard HTTPS course detail links are eligible. Rank by matching skill topics and beginner/intermediate preference. No catalog is bundled, uploaded or persisted; imported data exists only in the current page's memory and can be cleared. Course links open the provider site voluntarily; learning recommendations do not affect XP or gameplay access. No API calls or real-money transactions inside the game. Do not commit private CSVs; fixture records in tests are fictional and not verified offerings.
+Graphics polish: revised lighting and color balance, instanced spherical ground shadows, facial details and decorative room accents without collider changes. Responsive HUD, portrait layout, touch slow-walk and pinch zoom. Optional Auto FPS reduces render resolution after sustained low frame rates and restores it gradually; simulation and manual quality presets remain unchanged. Existing quests, save keys and local-only course imports remain intact.
 
-Node 22: npm install, npm run check, open dist/index.html. CI tests parsing, filters, URL validation, recommendations and earlier gameplay. Physical-device validation and Pages publishing remain outstanding.
+Node 22: npm install, npm run check, open dist/index.html. CI checks render budgets, adaptation logic, touch and portrait layout alongside previous missions. No physical tablet FPS measurements yet; visuals remain procedural low-poly geometry rather than imported rigged GLB models. Pages publication remains outstanding.

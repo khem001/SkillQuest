@@ -303,6 +303,30 @@ with sync_playwright() as p:
                 page.locator('#close-dialog').click()
                 print('Local catalog import, recommendation, safe link and clear PASS')
             page.locator('#reset').click();page.wait_for_timeout(150);assert page.locator('#xp').inner_text()=='0';assert page.locator('#progress').inner_text()=='0 / 6';assert page.locator('#inventory-count').inner_text()=='0';assert page.locator('#game').get_attribute('data-handoff-claimed')=='false';assert page.locator('#game').get_attribute('data-meeting-claimed')=='false';assert page.locator('#level').inner_text()=='1';assert page.locator('#skill-points').inner_text()=='0';assert page.locator('#game').get_attribute('data-unlocked-skills')=='[]';assert page.locator('#coins').inner_text()=='0';assert page.locator('#cosmetic-count').inner_text()=='0';assert not errors,errors
+            page.wait_for_function("() => Number(document.querySelector('#game').dataset.instances)>0",timeout=10000)
+            assert int(page.locator('#game').get_attribute('data-instances'))<2048
+            page.locator('#auto-render').check()
+            page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+            assert page.locator('#auto-render').is_checked()
+            page.locator('#auto-render').uncheck()
+            assert page.locator('#game').get_attribute('data-quality')=='medium'
+            if mode=='touch':
+                page.set_viewport_size({'width':540,'height':900})
+                page.wait_for_timeout(500)
+                assert page.locator('#slow').is_visible()
+                for selector in ['.stats','#quest','#map-panel','#stick','.controls']:
+                    b=page.locator(selector).bounding_box()
+                    assert b and b['x']>=-1 and b['y']>=-1 and b['x']+b['width']<=541 and b['y']+b['height']<=901,(selector,b)
+                old=float(page.locator('#game').get_attribute('data-zoom'))
+                client=page.context.new_cdp_session(page)
+                client.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':220,'y':540,'id':1},{'x':320,'y':540,'id':2}]})
+                client.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':190,'y':540,'id':1},{'x':350,'y':540,'id':2}]})
+                client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+                page.wait_for_function("old => Number(document.querySelector('#game').dataset.zoom)<old-.5",arg=old,timeout=10000)
+                page.screenshot(path=str(root/'screenshot-portrait.png'))
+                page.set_viewport_size({'width':900,'height':600})
+                print('Portrait layout, touch pinch and responsive controls PASS')
+            assert not errors,errors
             # Capture actual game rendering, not concept art.
             page.wait_for_timeout(600);page.screenshot(path=str(root/('screenshot-'+mode+'.png')))
             print(f'{mode} ({page.locator("#game").get_attribute("data-renderer")}): ready, interaction, XP deduplication, movement, reset, no JS errors PASS')

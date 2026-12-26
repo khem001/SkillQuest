@@ -18,7 +18,11 @@ const sofa=(x,z)=>{const start=meshes.length;B(x,.32,z,1.8,.54,.83,0xd69a44,true
 floor(0,0,16,14,0x929bb3);for(let i=-7;i<=7;i++)for(let j=-6;j<=6;j++)B(i,-.005,j,.976,.013,.976,(i+j)%2?0xa6afc5:0xa0a9be);
 for(const [x,z,c] of [[-5.3,-4.4,0x537f9d],[0,-5.2,0x7773aa],[5.3,-4.4,0x6b9e93],[-5.3,4.4,0xbd8f83],[5.3,4.4,0xbfa064]]){B(x,.008,z,4.6,.02,3.4,c);B(x,.025,z+1.65,4.6,.018,.055,0xe0d5c5);}
 wall(0,-7,16,.2);wall(-8,0,.2,14);wall(8,0,.2,14);wall(0,7,16,.2);wall(-2.75,-5.4,.13,3.1);wall(2.75,-5.4,.13,3.1);wall(-6.6,-2.6,2.5,.13);wall(6.6,-2.6,2.5,.13);wall(-6.5,2.6,2.7,.13);wall(6.5,2.6,2.7,.13);
-// Reception furniture, sofas, coffee tables, and greenery.
+// Thin decorative floor borders and desk details never alter colliders.
+for(const [x,z,c] of [[-5.3,-4.4,0x75c6de],[0,-5.2,0xa8a4e3],[5.3,-4.4,0x9ad6bb],[-5.3,4.4,0xf0b6a2],[5.3,4.4,0xf3d38a]]){B(x-2.24,.024,z,.045,.016,3.3,c);B(x+2.24,.024,z,.045,.016,3.3,c);}
+for(let i=0;i<3;i++){B(-.7+i*.18,1.14,.19,.13,.03,.22,0x90a3bc);}
+B(0, .81,5.4,.45,.08,.3,0xbac8de);
+ // Reception furniture, sofas, coffee tables, and greenery.
 B(0,.52,0,2.9,1.04,.78,0xe4d7c8,true);B(0,.53,.4,1.85,.43,.035,0x7356b2);B(0,1.07,0,3.05,.1,.88,0xf9eee0);monitor(-.55,-.03,0x70c8ed);B(.75,1.23,0,.25,.23,.25,0x91c98b);sofa(-2.0,4.7);sofa(1.9,4.7);table(0,5.4,1.3,.72,0xf5e1cf);plant(-3.1,.1);plant(3.1,.1);plant(-7.4,6.35);plant(7.4,6.35);
 // AI lab and data racks.
 table(-5.3,-5.3,2.5,.8,0x456581);monitor(-5.85,-5.25,0x60e2f8);monitor(-4.9,-5.25,0x71b2ff);B(-6.7,.47,-4.2,.58,.94,.57,0xe6edf7,true);B(-6.7,1.12,-4.2,.72,.48,.63,0x334665);B(-6.7,1.16,-3.88,.5,.2,.025,0x67e6fb);
@@ -44,11 +48,11 @@ export function drawDoor(r,d){const w=2.14*(1-d.progress);if(w>.03){r.box(d.x-(2
 export function drawPlayer(r,p,angle,m,time,color=0x7669c9,npc=false,appearance={}){
  const {x,z}=p,c=Math.cos(angle),s=Math.sin(angle),wave=Math.sin(m.phase),stride=wave*.23*m.blend*(1+m.run*.35),bob=(1-Math.cos(m.phase*2))*.035*m.blend+.012*Math.sin(time*2)*(1-m.blend);
  const part=(lx,y,lz,w,h,d,col)=>{const draw=r.rounded&&Math.min(w,h,d)>=.11?r.rounded:r.box;draw(x+lx*c+lz*s,y+bob,z-lx*s+lz*c,w,h,d,col,angle);};
- r.box(x,.057,z,.72,.016,.68,0x68778f,angle);
+ (r.sphere||r.box)(x,.057,z,.72,.018,.68,0x68778f,angle);
  for(const side of [-1,1]){const f=stride*side,lift=Math.max(0,f)*.25;part(side*.15,.26+lift,f,.22,.46,.24,0x34435b);part(side*.15,.11+lift,f+.075,.25,.15,.36,0xf1f0e9);part(side*.15,.045+lift,f+.075,.26,.045,.37,0x9cacc6);}
  part(0,.68,0,.53,.52,.36,color);part(0,.91,0,.59,.21,.38,color);part(0,.95,.197,.2,.17,.035,0xece8db);part(0,.53,.19,.49,.09,.025,0x35445c);
  for(const side of [-1,1]){const f=-stride*side*.75;part(side*.36,.82,f,.19,.29,.23,color);part(side*.36,.60,f,.16,.22,.19,0xeec4a4);}
- part(0,1.09,0,.25,.17,.25,0xeec4a4);part(0,1.34,0,.60,.47,.53,0xeec4a4);part(0,1.57,-.025,.62,.16,.56,0x473443);part(0,1.65,-.04,.48,.08,.45,0x473443);part(0,1.33,-.24,.59,.39,.11,0x473443);part(-.25,1.44,.10,.11,.26,.34,0x473443);part(.21,1.51,.24,.26,.13,.09,0x473443);
+ part(0,1.09,0,.25,.17,.25,0xeec4a4);part(0,1.34,0,.60,.47,.53,0xeec4a4);part(-.31,1.32,0,.09,.15,.13,0xeec4a4);part(.31,1.32,0,.09,.15,.13,0xeec4a4);part(0,1.57,-.025,.62,.16,.56,0x473443);part(-.12,1.64,-.04,.30,.09,.40,0x594652);part(0,1.65,-.04,.48,.08,.45,0x473443);part(0,1.33,-.24,.59,.39,.11,0x473443);part(-.25,1.44,.10,.11,.26,.34,0x473443);part(.21,1.51,.24,.26,.13,.09,0x473443);
  for(const side of [-1,1]){part(side*.132,1.36,.273,.072,.073,.026,0x30374b);part(side*.132-.012,1.375,.289,.023,.023,.013,0xffffff);part(side*.20,1.25,.267,.08,.035,.016,0xe9a895);}
- part(0,1.25,.276,.09,.027,.02,0x9b6267);if(!npc){part(0,.78,-.25,.42,.45,.23,appearance.pack??0xe9b44e);if(appearance.badge!=null)part(.16,.88,.205,.115,.115,.04,appearance.badge);part(0,.73,-.38,.28,.19,.04,0xf9d36a);for(const side of [-1,1])part(side*.18,.8,.185,.055,.35,.04,0xd9a54a);}else{part(.13,.83,.20,.12,.14,.035,0xf3dfaa);}
+ part(0,1.25,.276,.09,.027,.02,0x9b6267);part(0,1.29,.285,.055,.035,.035,0xe2a989);if(!npc){part(0,.78,-.25,.42,.45,.23,appearance.pack??0xe9b44e);if(appearance.badge!=null)part(.16,.88,.205,.115,.115,.04,appearance.badge);part(0,.73,-.38,.28,.19,.04,0xf9d36a);for(const side of [-1,1])part(side*.18,.8,.185,.055,.35,.04,0xd9a54a);}else{part(.13,.83,.20,.12,.14,.035,0xf3dfaa);}
 }

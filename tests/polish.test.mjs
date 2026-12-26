@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {adaptiveScale,renderRatio,pinchZoom,loadAuto,saveAuto} from '../src/graphics.mjs';
+const start=()=>({scale:1,slow:0,fast:0});const repeat=(s,fps,n)=>{for(let i=0;i<n;i++)s=adaptiveScale(s,fps);return s;};
+test('adaptive scale waits for sustained low FPS',()=>{assert.equal(repeat(start(),20,2).scale,1);assert.equal(repeat(start(),20,3).scale,.9);});
+test('adaptive scale has lower bound',()=>assert.equal(repeat(start(),10,100).scale,.65));
+test('recovery requires sustained high FPS',()=>{const s=repeat(start(),20,3);assert.equal(repeat(s,60,5).scale,.9);assert.equal(repeat(s,60,6).scale,1);});
+test('stable intermediate FPS avoids changes',()=>{const s=repeat(start(),20,3);assert.equal(repeat(s,40,100).scale,.9);});
+test('invalid frame rate ignored',()=>{const s=start();assert.equal(adaptiveScale(s,NaN),s);assert.equal(adaptiveScale(s,0),s);});
+test('render ratio respects preset and bounded scale',()=>{assert.equal(renderRatio('medium',3,.8),1);assert.equal(renderRatio('high',1,2),1);assert.ok(renderRatio('low',3,.1)>=.45);});
+test('pinch zoom in and out',()=>{assert.equal(pinchZoom(8,100,200),4.2);assert.equal(pinchZoom(8,200,100),11);assert.equal(pinchZoom(8,100,125),6.4);});
+test('invalid pinch unchanged',()=>{assert.equal(pinchZoom(8,0,1),8);assert.equal(pinchZoom(8,100,NaN),8);});
+test('optional auto render preference persists',()=>{let v;const s={getItem:()=>v,setItem:(k,x)=>v=x};assert.equal(loadAuto(s),false);assert.equal(saveAuto(s,true),true);assert.equal(loadAuto(s),true);saveAuto(s,false);assert.equal(loadAuto(s),false);});

@@ -21,10 +21,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: skillquest-build013
+          name: skillquest-build014
           path: |
             dist/index.html
             package-lock.json
             screenshot-desktop.png
             screenshot-touch.png
+            screenshot-portrait.png
             failure-*.png

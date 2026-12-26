@@ -22,3 +22,11 @@ export function wallOccludes(mesh,p,yaw){
  return exit>0;
 }
 export function wallHeight(mesh,hidden){if(!hidden)return mesh;const copy=mesh.slice();copy[1]=.075;copy[4]=.15;return copy;}
+
+// Optional render-scale adjustment: bounded, hysteretic, independent of simulation.
+export function adaptiveScale(state,fps){if(!Number.isFinite(fps)||fps<=0)return state;const slow=fps<28?state.slow+1:0,fast=fps>=52?state.fast+1:0;if(slow>=3)return {scale:Math.max(.65,Math.round((state.scale-.1)*100)/100),slow:0,fast:0};if(fast>=6)return {scale:Math.min(1,Math.round((state.scale+.1)*100)/100),slow:0,fast:0};return {...state,slow,fast};}
+export function renderRatio(preset,dpr,scale=1){return Math.max(.45,pixelRatioFor(preset,dpr)*Math.max(.65,Math.min(1,Number.isFinite(scale)?scale:1)));}
+export function pinchZoom(zoom,previous,current){if(![zoom,previous,current].every(Number.isFinite)||previous<=0||current<=0)return zoom;return Math.min(11,Math.max(4.2,zoom*previous/current));}
+export const AUTO_KEY='skillquest.auto-render.v1';
+export function loadAuto(storage){try{return storage?.getItem(AUTO_KEY)==='true';}catch{return false;}}
+export function saveAuto(storage,value){try{storage?.setItem(AUTO_KEY,String(!!value));}catch{}return !!value;}
