@@ -1,5 +1,5 @@
-# SkillQuest — Office Quest / Build 009
+# SkillQuest — Office Quest / Build 010
 
-Adds level progression from existing XP, one Skill Point per gained level, three skill tracks with prerequisite nodes, a player profile (P or HUD button), and six achievement conditions. Existing AI/Data/handoff saves are preserved; only skill allocations are separately persisted. Unlocked nodes provide practical learning checklists, not combat buffs or professional certifications. Advanced nodes require future quest content and higher XP; no additional XP is granted simply by unlocking. Reset clears gameplay progress and allocations while preserving graphics preferences.
+Adds Design Studio: arrange a fictional landing-page brief with drag/drop or tap/select, then select a readable palette. Contrast is calculated using relative luminance with a 4.5:1 threshold for normal text. Multiple palettes pass; the layout criterion is specific to this brief, not a universal design rule. Reward 150 XP, 70 Coins, 50 Design Skill XP. Adds two Design skill nodes and a Design Builder achievement; previous saves remain compatible. No real company assets or AI calls.
 
-Node 22: npm install, npm run check, open dist/index.html. CI tests existing missions, skill prerequisites, point limits, achievement conditions, profile interaction and reload. No company catalog or personal data. Physical tablet tests and Pages deployment remain outstanding.
+Node 22: npm install, npm run check, open dist/index.html. CI validates existing missions and design layout/contrast/rewards. Physical-device tests, freeform design editor and Pages deployment remain outstanding.

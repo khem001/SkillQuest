@@ -176,6 +176,45 @@ with sync_playwright() as p:
                 assert page.locator('#skill-points').inner_text()=='0'
                 assert page.locator('#game').get_attribute('data-unlocked-skills')=='["ai-foundation","data-foundation"]'
                 print('Level, skill point allocation, achievement and save PASS')
+                page.wait_for_timeout(300)
+                move_until(['w','a'],0,-5.1,-1)
+                page.locator('#interact').click()
+                assert 'Pim' in page.locator('#dialog-title').inner_text(),pos()
+                page.locator('[data-design-action=accept]').click()
+                for i,block in enumerate(['details','summary','action','headline']):
+                    page.locator('[data-design-action='+block+']').click()
+                    page.locator('[data-design-action=slot-'+str(i)+']').click()
+                page.locator('[data-design-action=submit]').click()
+                assert page.locator('#game').get_attribute('data-design-stage')=='0'
+                assert page.locator('#design-hint').inner_text()
+                page.locator('[data-design-action=clear]').click()
+                page.locator('[data-design-action=headline]').drag_to(page.locator('[data-design-action=slot-0]'))
+                for i,block in enumerate(['summary','action','details'],1):
+                    page.locator('[data-design-action='+block+']').click()
+                    page.locator('[data-design-action=slot-'+str(i)+']').click()
+                page.locator('[data-design-action=submit]').click()
+                assert page.locator('#game').get_attribute('data-design-stage')=='1'
+                page.locator('[data-design-action=pale]').click()
+                page.locator('[data-design-action=submit]').click()
+                assert page.locator('#game').get_attribute('data-design-phase')=='active'
+                page.locator('[data-design-action=sand]').click()
+                page.locator('[data-design-action=submit]').click()
+                assert page.locator('#game').get_attribute('data-design-phase')=='completed'
+                page.locator('[data-design-action=claim]').click()
+                assert page.locator('#xp').inner_text()=='490'
+                assert page.locator('#coins').inner_text()=='215'
+                assert page.locator('#design-skill').inner_text()=='50'
+                assert page.locator('[data-design-action=claim]').count()==0
+                page.locator('#close-dialog').click()
+                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+                assert page.locator('#game').get_attribute('data-design-claimed')=='true'
+                assert page.locator('#level').inner_text()=='4'
+                page.locator('#profile-button').click()
+                assert page.locator('[data-achievement=design-builder]').get_attribute('data-earned')=='true'
+                page.locator('[data-skill=design-foundation]').click()
+                assert page.locator('#skill-points').inner_text()=='0'
+                page.locator('#close-dialog').click()
+                print('Design Studio layout, drag/drop, contrast, rewards and skill unlock PASS')
             page.locator('#reset').click();page.wait_for_timeout(150);assert page.locator('#xp').inner_text()=='0';assert page.locator('#progress').inner_text()=='0 / 6';assert page.locator('#inventory-count').inner_text()=='0';assert page.locator('#game').get_attribute('data-handoff-claimed')=='false';assert page.locator('#level').inner_text()=='1';assert page.locator('#skill-points').inner_text()=='0';assert page.locator('#game').get_attribute('data-unlocked-skills')=='[]';assert not errors,errors
             # Capture actual game rendering, not concept art.
             page.wait_for_timeout(600);page.screenshot(path=str(root/('screenshot-'+mode+'.png')))

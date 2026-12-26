@@ -5,6 +5,8 @@ export const SKILLS=Object.freeze([
  {id:'ai-foundation',track:'AI',name:'AI Workflow',xpKey:'aiSkillXp',minXp:30,minLevel:2,cost:1,requires:[],guide:'กำหนดเป้าหมาย ข้อจำกัด และวิธีตรวจผลก่อนมอบหมายงานให้ AI'},
  {id:'data-foundation',track:'Data',name:'Data Quality',xpKey:'dataSkillXp',minXp:40,minLevel:2,cost:1,requires:[],guide:'ตรวจความครบถ้วน ความซ้ำ และความถูกต้องของข้อมูลก่อนนำไปใช้'},
  {id:'communication-foundation',track:'Communication',name:'Clear Handoff',xpKey:'communicationSkillXp',minXp:20,minLevel:2,cost:1,requires:[],guide:'ระบุผู้รับ สิ่งที่ส่งมอบ และยืนยันความเข้าใจร่วมกัน'},
+ {id:'design-foundation',track:'Design',name:'Visual Hierarchy',xpKey:'designSkillXp',minXp:50,minLevel:2,cost:1,requires:[],guide:'จัดลำดับข้อมูลให้ตรงเป้าหมายและตรวจ contrast ของข้อความ'},
+ {id:'design-advanced',track:'Design',name:'Accessible Layout',xpKey:'designSkillXp',minXp:100,minLevel:4,cost:1,requires:['design-foundation'],guide:'ตรวจการใช้งานด้วยคีย์บอร์ด การอ่าน และการจัดวางบนหลายขนาดหน้าจอ'},
  {id:'ai-advanced',track:'AI',name:'AI Review',xpKey:'aiSkillXp',minXp:60,minLevel:4,cost:1,requires:['ai-foundation'],guide:'ทดสอบผลลัพธ์หลายกรณีและตรวจสอบข้อผิดพลาดก่อนใช้งานจริง'},
  {id:'data-advanced',track:'Data',name:'Data Validation',xpKey:'dataSkillXp',minXp:80,minLevel:4,cost:1,requires:['data-foundation'],guide:'กำหนดกฎตรวจสอบข้อมูลและเก็บประวัติการแก้ไขเพื่อให้ตรวจย้อนกลับได้'},
  {id:'communication-advanced',track:'Communication',name:'Team Alignment',xpKey:'communicationSkillXp',minXp:40,minLevel:4,cost:1,requires:['communication-foundation'],guide:'สรุปผู้รับผิดชอบ กำหนดเวลา และสิ่งที่ต้องยืนยันหลังการประชุม'}
@@ -34,6 +36,7 @@ export function achievements(context){const c=context.claims||{},visited=new Set
  {id:'ai-operator',name:'AI Operator',earned:c.ai===true},
  {id:'data-detective',name:'Data Detective',earned:c.data===true},
  {id:'team-player',name:'Team Player',earned:c.handoff===true},
+ {id:'design-builder',name:'Design Builder',earned:c.design===true},
  {id:'level-three',name:'Level 3',earned:levelInfo(context.xp).level>=3}
  ];}
 export function profile(context,unlocked){const info=levelInfo(context.xp),clean=restoreSkills({unlocked},context);return {...info,unlocked:clean,points:info.earned-SKILLS.filter(s=>clean.includes(s.id)).reduce((n,s)=>n+s.cost,0),achievements:achievements(context)};}

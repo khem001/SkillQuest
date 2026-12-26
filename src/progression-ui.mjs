@@ -6,7 +6,7 @@ export function createProfileUI({storage,context,refresh}){
  function render(){if(panel.hidden)return;const c=context(),p=profile(c,unlocked);panel.replaceChildren();
  panel.append(element('p','Level '+p.level+' · '+p.points+' Skill Point · XP '+p.xp,'profile-overview'));
  panel.append(element('h3','Skill Tree'));
- for(const track of ['AI','Data','Communication']){const section=element('section','','skill-track');section.append(element('h4',track));
+ for(const track of ['AI','Data','Communication','Design']){const section=element('section','','skill-track');section.append(element('h4',track));
  for(const n of SKILLS.filter(x=>x.track===track)){const row=element('div','','skill-node'),owned=p.unlocked.includes(n.id),status=skillStatus(n.id,p.unlocked,c);
  row.append(element('strong',n.name));row.append(element('small','Lv '+n.minLevel+' · '+n.minXp+' Skill XP · '+n.cost+' Point'));
  if(owned){row.append(element('span','ปลดล็อกแล้ว','skill-owned'));row.append(element('p',n.guide,'skill-guide'));}
