@@ -140,8 +140,8 @@ with sync_playwright() as p:
                 assert page.locator('#inventory-count').inner_text()=='1'
                 move_until(['w','a'],0,-2.1,-1)
                 move_until(['w','d'],1,-2.0,-1)
-                move_until(['s','d'],0,4.8,1)
-                move_until(['w','d'],1,-3.3,-1)
+                move_until(['s','d'],0,4.1,1)
+                move_until(['w','d'],1,-3.3,-1) # approach through the opening, left of x=5.35 wall
                 page.locator('#interact').click()
                 assert 'Alex' in page.locator('#dialog-title').inner_text(),pos()
                 assert page.locator('[data-meeting-action=accept]').count()==0
@@ -220,8 +220,8 @@ with sync_playwright() as p:
                 def go_meeting():
                     move_until(['w','a'],0,-2.1,-1)
                     move_until(['w','d'],1,-2.0,-1)
-                    move_until(['s','d'],0,4.8,1)
-                    move_until(['w','d'],1,-3.3,-1)
+                    move_until(['s','d'],0,4.1,1)
+                    move_until(['w','d'],1,-3.3,-1) # approach through the opening, left of x=5.35 wall
                     page.locator('#interact').click()
                     assert 'Alex' in page.locator('#dialog-title').inner_text(),pos()
                 go_meeting()
