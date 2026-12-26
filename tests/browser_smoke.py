@@ -50,14 +50,23 @@ with sync_playwright() as p:
             if mode=='desktop':
                 page.locator('#reset').click();page.wait_for_timeout(200)
                 def move_until(keys,axis,target,direction):
-                    for key in keys:page.keyboard.down(key)
-                    try:
-                        for _ in range(160):
-                            if direction*(pos()[axis]-target)>=0:return
-                            page.wait_for_timeout(50)
-                        raise AssertionError(('navigation',pos(),target))
-                    finally:
-                        for key in keys:page.keyboard.up(key)
+                    # Frame-synchronous key events through the real input handler.
+                    # No position/state injection; retain movement and Rapier collisions.
+                    result=page.evaluate("""({keys,axis,target,direction}) => new Promise(resolve => {
+                        const canvas=document.querySelector('#game'), name=axis===0?'x':'z';
+                        const send=(key,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key,code:'Key'+key.toUpperCase(),bubbles:true,cancelable:true}));
+                        const start=performance.now();let slow=false,finished=false;
+                        const finish=ok=>{if(finished)return;finished=true;for(const key of keys)send(key,false);send('c',false);resolve({ok,x:Number(canvas.dataset.x),z:Number(canvas.dataset.z),target});};
+                        const frame=()=>{if(finished)return;const remaining=direction*(target-Number(canvas.dataset[name]));
+                            if(remaining<=0){finish(true);return;}
+                            if(performance.now()-start>25000){finish(false);return;}
+                            if(remaining<=1.1&&!slow){slow=true;send('c',true);}
+                            requestAnimationFrame(frame);
+                        };
+                        for(const key of keys)send(key,true);frame();
+                    })""",{'keys':keys,'axis':axis,'target':target,'direction':direction})
+                    assert result['ok'],('navigation',result)
+                    assert 0 <= direction*((result['x'] if axis==0 else result['z'])-target) < .25,('overshoot',result)
                 move_until(['w','a'],0,-4.05,-1)
                 move_until(['w','d'],1,-1.45,-1)
                 assert 'เปิดประตู' in page.locator('#interact').inner_text(),pos()

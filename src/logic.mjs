@@ -2,9 +2,10 @@
 export const RADIUS = .32;
 export const WALK = 3.5;
 export const RUN = 5.8;
-export function movement(x,z,run=false) {
+export const PRECISE_WALK = .875;
+export function movement(x,z,run=false,precise=false) {
   const n=Math.hypot(x,z); if (!n) return [0,0];
-  const f=(run?RUN:WALK)/Math.max(1,n); return [x*f,z*f];
+  const f=(precise?PRECISE_WALK:run?RUN:WALK)/Math.max(1,n); return [x*f,z*f];
 }
 export function blocked(x,z,boxes,r=RADIUS) {
   return boxes.some(b=>{
