@@ -97,6 +97,7 @@ with sync_playwright() as p:
                     page.locator('#interact').click()
                     assert 'Nori' in page.locator('#dialog-title').inner_text(),pos()
                 go_data()
+                assert page.locator('[data-handoff-action=accept]').count()==0
                 page.locator('[data-data-action=accept]').click()
                 page.locator('[data-data-action=r1]').click()
                 page.locator('[data-data-action=submit]').click()
@@ -125,7 +126,38 @@ with sync_playwright() as p:
                 assert page.locator('#xp').inner_text()=='240'
                 assert page.locator('#game').get_attribute('data-data-claimed')=='true'
                 print('Data Room multi-stage, retry, saved stage and unique rewards PASS')
-            page.locator('#reset').click();page.wait_for_timeout(150);assert page.locator('#xp').inner_text()=='0';assert page.locator('#progress').inner_text()=='0 / 6';assert not errors,errors
+                page.wait_for_timeout(300)
+                go_data()
+                page.locator('[data-handoff-action=accept]').click()
+                page.locator('[data-handoff-action=pickup]').click()
+                assert page.locator('#inventory-count').inner_text()=='1'
+                assert page.locator('#game').get_attribute('data-handoff-target')=='meeting'
+                assert page.locator('[data-handoff-action=pickup]').count()==0
+                page.locator('#close-dialog').click()
+                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000);page.wait_for_timeout(300)
+                assert page.locator('#inventory-count').inner_text()=='1'
+                move_until(['w','a'],0,-2.1,-1)
+                move_until(['w','d'],1,-2.0,-1)
+                move_until(['s','d'],0,4.8,1)
+                move_until(['w','d'],1,-3.3,-1)
+                page.locator('#interact').click()
+                assert 'Alex' in page.locator('#dialog-title').inner_text(),pos()
+                page.locator('[data-handoff-action=deliver]').click()
+                assert page.locator('#inventory-count').inner_text()=='0'
+                assert page.locator('#game').get_attribute('data-handoff-phase')=='completed'
+                assert page.locator('#xp').inner_text()=='250'
+                page.locator('[data-handoff-action=claim]').click()
+                assert page.locator('#xp').inner_text()=='330'
+                assert page.locator('#coins').inner_text()=='145'
+                assert page.locator('#communication-skill').inner_text()=='20'
+                assert page.locator('[data-handoff-action=claim]').count()==0
+                page.locator('#close-dialog').click()
+                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+                assert page.locator('#game').get_attribute('data-handoff-claimed')=='true'
+                assert page.locator('#inventory-count').inner_text()=='0'
+                assert page.locator('#xp').inner_text()=='330'
+                print('Handoff unlock, report inventory, real walk, delivery, claim and reload PASS')
+            page.locator('#reset').click();page.wait_for_timeout(150);assert page.locator('#xp').inner_text()=='0';assert page.locator('#progress').inner_text()=='0 / 6';assert page.locator('#inventory-count').inner_text()=='0';assert page.locator('#game').get_attribute('data-handoff-claimed')=='false';assert not errors,errors
             # Capture actual game rendering, not concept art.
             page.wait_for_timeout(600);page.screenshot(path=str(root/('screenshot-'+mode+'.png')))
             print(f'{mode} ({page.locator("#game").get_attribute("data-renderer")}): ready, interaction, XP deduplication, movement, reset, no JS errors PASS')

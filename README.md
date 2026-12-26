@@ -1,5 +1,5 @@
-# SkillQuest — Office Quest / Build 007
+# SkillQuest — Office Quest / Build 008
 
-Adds a shared quest lifecycle for AI Lab and Data Room (stage evaluators, prerequisites, verification, completion, claim, restore, derived rewards). Preserves the legacy AI Lab save format and robot simulation. Data Room has a two-stage sales-data quality puzzle using fictional records: identify duplicate, missing and negative quantities, then choose safe handling methods. Separate quest saves, combined XP/coins and separate skill XP. No AI calls, real customer data or course catalog. Inventory and further rooms are planned; unlock prerequisites are supported by the engine but not required for the two available quests.
+Retains Build 007 and adds a cross-room handoff quest. Complete and claim Data Room, accept Nori's follow-up, collect one verified fictional sales report, walk to Alex in Meeting Room, deliver and claim 80 XP / 35 Coins / 20 Communication XP. The quest inventory is a derived view of the persisted quest stage, so repeated pickup, reload and repeated claims cannot duplicate the report or rewards. Highlights the current destination, shows item count and clears quest progress on reset. This is a quest-item inventory, not a general equipment/shop/crafting inventory. No real sales data or AI APIs. Existing AI/Data saves remain unchanged.
 
-Node 22: npm install, npm run check, open dist/index.html. CI runs old and new unit and browser regression tests. Physical device tests and Pages deployment are not yet complete.
+Node 22: npm install, npm run check, open dist/index.html. CI checks unlock, stage order, persistence, rewards, navigation and earlier browser flows. Physical-device testing and Pages publishing remain outstanding.
