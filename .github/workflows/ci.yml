@@ -29,14 +29,22 @@ jobs:
             screenshot-touch.png
             screenshot-portrait.png
             failure-*.png
+      - name: Verify public release contents
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/build/015-alpha' && vars.PUBLISH_ALPHA == 'true'
+        run: |
+          test -f dist/index.html
+          test "$(find dist -type f | wc -l)" -eq 1
       - name: Upload Pages package (opt-in)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/build/015-alpha' && vars.PUBLISH_ALPHA == 'true'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/build/015-alpha' && vars.PUBLISH_ALPHA == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/build/015-alpha' && vars.PUBLISH_ALPHA == 'true'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/build/015-alpha' && vars.PUBLISH_ALPHA == 'true'
     needs: build
+    concurrency:
+      group: skillquest-alpha-pages
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     permissions:
       pages: write
