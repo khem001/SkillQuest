@@ -21,7 +21,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: skillquest-build010
+          name: skillquest-build011
           path: |
             dist/index.html
             package-lock.json

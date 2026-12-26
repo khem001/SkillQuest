@@ -5,7 +5,7 @@ export const stations=[
 {id:'ai',name:'AI Lab',x:-5.3,z:-3.5,color:'#66ddfa',text:'จุดทดลอง AI: ฉันชื่อ Byte ผู้ดูแลหุ่นยนต์ของสำนักงาน ช่วยจัดลำดับคำสั่งเพื่อส่งเอกสารให้ถูกห้อง'},
 {id:'data',name:'Data Room',x:0,z:-5.1,color:'#a99bff',text:'ฉันชื่อ Nori ผู้ดูแลข้อมูล: ช่วยตรวจข้อมูลผิดปกติก่อนทำรายงานยอดขาย'},
 {id:'design',name:'Design Studio',x:-5.6,z:4.4,color:'#ffae86',text:'ฉันชื่อ Pim นักออกแบบ: ช่วยออกแบบหน้าเว็บไซต์และตรวจความชัดเจนของข้อความ'},
-{id:'meeting',name:'Meeting Room',x:5.4,z:-3.7,color:'#75e6bd',text:'ฉันชื่อ Alex ผู้ประสานงาน: รับรายงานจาก Data Room หลังตรวจสอบข้อมูลเสร็จแล้ว'},
+{id:'meeting',name:'Meeting Room',x:5.4,z:-3.7,color:'#75e6bd',text:'ฉันชื่อ Alex ผู้ประสานงาน: รับรายงานจาก Data Room และฝึกนำการประชุมให้ทีมทำงานทันเวลา'},
 {id:'reward',name:'Reward Room',x:5.5,z:4.4,color:'#ffe285',text:'ฉันชื่อ Sol ผู้ดูแลรางวัล: สามารถรับ XP และ Coins จากภารกิจ AI Lab และ Data Room'}];
 const B=(x,y,z,w,h,d,c,solid=false,a=0)=>{meshes.push([x,y,z,w,h,d,c,a]);if(solid)boxes.push({x,z,w,d});};
 const floor=(x,z,w,d,c)=>B(x,-.065,z,w,.13,d,c);

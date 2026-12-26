@@ -37,6 +37,7 @@ export function achievements(context){const c=context.claims||{},visited=new Set
  {id:'data-detective',name:'Data Detective',earned:c.data===true},
  {id:'team-player',name:'Team Player',earned:c.handoff===true},
  {id:'design-builder',name:'Design Builder',earned:c.design===true},
+ {id:'meeting-lead',name:'Meeting Lead',earned:c.meeting===true},
  {id:'level-three',name:'Level 3',earned:levelInfo(context.xp).level>=3}
  ];}
 export function profile(context,unlocked){const info=levelInfo(context.xp),clean=restoreSkills({unlocked},context);return {...info,unlocked:clean,points:info.earned-SKILLS.filter(s=>clean.includes(s.id)).reduce((n,s)=>n+s.cost,0),achievements:achievements(context)};}

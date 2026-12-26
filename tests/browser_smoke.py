@@ -144,6 +144,7 @@ with sync_playwright() as p:
                 move_until(['w','d'],1,-3.3,-1)
                 page.locator('#interact').click()
                 assert 'Alex' in page.locator('#dialog-title').inner_text(),pos()
+                assert page.locator('[data-meeting-action=accept]').count()==0
                 page.locator('[data-handoff-action=deliver]').click()
                 assert page.locator('#inventory-count').inner_text()=='0'
                 assert page.locator('#game').get_attribute('data-handoff-phase')=='completed'
@@ -215,7 +216,44 @@ with sync_playwright() as p:
                 assert page.locator('#skill-points').inner_text()=='0'
                 page.locator('#close-dialog').click()
                 print('Design Studio layout, drag/drop, contrast, rewards and skill unlock PASS')
-            page.locator('#reset').click();page.wait_for_timeout(150);assert page.locator('#xp').inner_text()=='0';assert page.locator('#progress').inner_text()=='0 / 6';assert page.locator('#inventory-count').inner_text()=='0';assert page.locator('#game').get_attribute('data-handoff-claimed')=='false';assert page.locator('#level').inner_text()=='1';assert page.locator('#skill-points').inner_text()=='0';assert page.locator('#game').get_attribute('data-unlocked-skills')=='[]';assert not errors,errors
+                page.wait_for_timeout(300)
+                def go_meeting():
+                    move_until(['w','a'],0,-2.1,-1)
+                    move_until(['w','d'],1,-2.0,-1)
+                    move_until(['s','d'],0,4.8,1)
+                    move_until(['w','d'],1,-3.3,-1)
+                    page.locator('#interact').click()
+                    assert 'Alex' in page.locator('#dialog-title').inner_text(),pos()
+                go_meeting()
+                page.locator('[data-meeting-action=accept]').click()
+                page.locator('[data-meeting-action=guess]').click()
+                assert page.locator('#game').get_attribute('data-meeting-stage')=='0'
+                assert '0/100' in page.locator('#meeting-feedback').inner_text()
+                page.locator('[data-meeting-action=agenda]').click()
+                assert page.locator('#game').get_attribute('data-meeting-stage')=='1'
+                assert '85/100' in page.locator('#meeting-feedback').inner_text()
+                page.locator('[data-meeting-action=verify]').click()
+                assert page.locator('#game').get_attribute('data-meeting-stage')=='2'
+                page.locator('#close-dialog').click()
+                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000);page.wait_for_timeout(300)
+                assert page.locator('#game').get_attribute('data-meeting-stage')=='2'
+                go_meeting()
+                page.locator('[data-meeting-action=written]').click()
+                assert page.locator('#game').get_attribute('data-meeting-phase')=='completed'
+                page.locator('[data-meeting-action=claim]').click()
+                assert page.locator('#xp').inner_text()=='630'
+                assert page.locator('#coins').inner_text()=='280'
+                assert page.locator('#communication-skill').inner_text()=='50'
+                assert page.locator('[data-meeting-action=claim]').count()==0
+                page.locator('#close-dialog').click()
+                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+                assert page.locator('#game').get_attribute('data-meeting-claimed')=='true'
+                assert page.locator('#xp').inner_text()=='630'
+                page.locator('#profile-button').click()
+                assert page.locator('[data-achievement=meeting-lead]').get_attribute('data-earned')=='true'
+                page.locator('#close-dialog').click()
+                print('Meeting prerequisite, multiple valid decisions, retry, saved stage and rewards PASS')
+            page.locator('#reset').click();page.wait_for_timeout(150);assert page.locator('#xp').inner_text()=='0';assert page.locator('#progress').inner_text()=='0 / 6';assert page.locator('#inventory-count').inner_text()=='0';assert page.locator('#game').get_attribute('data-handoff-claimed')=='false';assert page.locator('#game').get_attribute('data-meeting-claimed')=='false';assert page.locator('#level').inner_text()=='1';assert page.locator('#skill-points').inner_text()=='0';assert page.locator('#game').get_attribute('data-unlocked-skills')=='[]';assert not errors,errors
             # Capture actual game rendering, not concept art.
             page.wait_for_timeout(600);page.screenshot(path=str(root/('screenshot-'+mode+'.png')))
             print(f'{mode} ({page.locator("#game").get_attribute("data-renderer")}): ready, interaction, XP deduplication, movement, reset, no JS errors PASS')
