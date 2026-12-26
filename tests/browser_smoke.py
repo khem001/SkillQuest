@@ -284,6 +284,24 @@ with sync_playwright() as p:
                 assert page.locator('#game').get_attribute('data-shop-equipped')=='{"shirt":"teal-shirt","pack":"blue-pack","badge":null}'
                 assert page.locator('#game').get_attribute('data-coins-spent')=='95'
                 print('Reward shop purchase, equip, wallet and save PASS')
+                page.locator('#profile-button').click()
+                page.locator('#profile-courses').click()
+                assert page.locator('#courses-panel').is_visible()
+                assert not page.locator('#profile-panel').is_visible()
+                assert page.locator('.course-card').count()==0
+                catalog='course_title,course_url,url_status,publication_status,platform,recommendation_ready,level,topic,subtopic,category\n'+'AI Demo,https://futureskill.co/course/detail/100001,standard_detail,Published,B2C,yes,Beginner,AI & Automation,,Technology\n'+'Data Demo,https://futureskill.co/course/detail/100002,standard_detail,Published,B2C,yes,Intermediate,Data,,Technology\n'+'Hidden Demo,https://futureskill.co/course/detail/100003,standard_detail,Published,B2C,no,Beginner,AI,,Technology'
+                page.locator('#course-file').set_input_files({'name':'fixture.csv','mimeType':'text/csv','buffer':catalog.encode('utf-8')})
+                page.wait_for_function("() => document.querySelectorAll('.course-card').length===1")
+                assert page.locator('.course-card a').inner_text()=='AI Demo'
+                assert page.locator('.course-card a').get_attribute('href')=='https://futureskill.co/course/detail/100001'
+                page.locator('[data-course-track=data]').click()
+                assert page.locator('.course-card a').inner_text()=='Data Demo'
+                assert page.locator('#xp').inner_text()=='640'
+                assert page.locator('#coins').inner_text()=='185'
+                page.locator('#clear-courses').click()
+                assert page.locator('.course-card').count()==0
+                page.locator('#close-dialog').click()
+                print('Local catalog import, recommendation, safe link and clear PASS')
             page.locator('#reset').click();page.wait_for_timeout(150);assert page.locator('#xp').inner_text()=='0';assert page.locator('#progress').inner_text()=='0 / 6';assert page.locator('#inventory-count').inner_text()=='0';assert page.locator('#game').get_attribute('data-handoff-claimed')=='false';assert page.locator('#game').get_attribute('data-meeting-claimed')=='false';assert page.locator('#level').inner_text()=='1';assert page.locator('#skill-points').inner_text()=='0';assert page.locator('#game').get_attribute('data-unlocked-skills')=='[]';assert page.locator('#coins').inner_text()=='0';assert page.locator('#cosmetic-count').inner_text()=='0';assert not errors,errors
             # Capture actual game rendering, not concept art.
             page.wait_for_timeout(600);page.screenshot(path=str(root/('screenshot-'+mode+'.png')))

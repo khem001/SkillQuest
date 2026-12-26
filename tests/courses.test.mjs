@@ -1,0 +1,16 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {parseCSV,safeCourseURL,importCatalog,recommendations} from '../src/courses.mjs';
+const h='course_title,course_url,url_status,publication_status,platform,recommendation_ready,level,topic,subtopic,category';
+const row=(title,id,opts={})=>[title,'https://futureskill.co/course/detail/'+id,opts.status||'standard_detail',opts.pub||'Published',opts.platform||'B2C',opts.ready||'yes',opts.level||'Beginner',opts.topic||'AI & Automation','','Technology'].join(',');
+test('quoted commas, escaped quotes and newlines',()=>assert.deepEqual(parseCSV('\uFEFFa,b\r\n"x,y","a""b\nz"'),[['a','b'],['x,y','a"b\nz']]));
+test('malformed quoted CSV rejected',()=>{assert.throws(()=>parseCSV('a,"broken'));assert.throws(()=>parseCSV('"x"bad,y'));});
+test('missing required columns rejected',()=>assert.throws(()=>importCatalog('title,url\na,b')));
+test('strict HTTPS public course links',()=>{assert.equal(safeCourseURL('https://futureskill.co/course/detail/123?ref=x'),'https://futureskill.co/course/detail/123');for(const u of ['javascript:alert(1)','https://futureskill.co.evil.com/course/detail/1','http://futureskill.co/course/detail/1','https://evil@futureskill.co/course/detail/1','https://futureskill.co/admin','https://futureskill.co:888/course/detail/1'])assert.equal(safeCourseURL(u),null);});
+test('filter ready published consumer courses',()=>{const a=importCatalog([h,row('AI basics',1),row('AI hidden',2,{ready:'no'}),row('AI review',3,{status:'review'}),row('AI draft',4,{pub:'Draft'}),row('AI B2B',5,{platform:'B2B'})].join('\n'));assert.equal(a.length,1);assert.deepEqual(a[0].tags,['ai']);});
+test('multiple platforms and duplicate URLs',()=>{const a=importCatalog([h,row('AI basics',1,{platform:'"B2C,B2B"'}),row('AI duplicate',1)].join('\n'));assert.equal(a.length,1);});
+test('only minimal fields retained',()=>{const a=importCatalog([h,row('AI basics',1)].join('\n'))[0];assert.deepEqual(Object.keys(a).sort(),['level','tags','title','url']);});
+test('match Thai and English skill topics',()=>{const a=importCatalog([h,row('Excel',1,{topic:'การวิเคราะห์ข้อมูล'}),row('Figma',2,{topic:'ออกแบบ'}),row('ประชุม',3,{topic:'สื่อสาร'})].join('\n'));assert.ok(a[0].tags.includes('data'));assert.ok(a[1].tags.includes('design'));assert.ok(a[2].tags.includes('communication'));});
+test('level preference changes with skill XP',()=>{const a=importCatalog([h,row('AI intro',1),row('AI intermediate',2,{level:'Intermediate'})].join('\n'));assert.equal(recommendations(a,'ai',0)[0].title,'AI intro');assert.equal(recommendations(a,'ai',50)[0].title,'AI intermediate');});
+test('unknown track and empty results',()=>{assert.deepEqual(recommendations([],'ai'),[]);assert.deepEqual(recommendations([], 'unknown'),[]);});
+test('limit and deterministic order',()=>{const a=importCatalog([h,...Array.from({length:5},(_,i)=>row('AI '+i,i+1))].join('\n'));assert.deepEqual(recommendations(a,'ai',0,2).map(c=>c.title),['AI 0','AI 1']);});
+test('unsafe course excluded even on direct recommendation input',()=>assert.deepEqual(recommendations([{title:'AI',tags:['ai'],url:'javascript:alert(1)',level:'Beginner'}],'ai'),[]));

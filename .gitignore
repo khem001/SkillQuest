@@ -1,3 +1,8 @@
 node_modules/
 dist/
 __pycache__/
+
+# Private or locally imported catalog files must never be committed.
+*.csv
+private/
+local-catalog/
