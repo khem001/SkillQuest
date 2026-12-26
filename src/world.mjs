@@ -6,7 +6,7 @@ export const stations=[
 {id:'data',name:'Data Room',x:0,z:-5.1,color:'#a99bff',text:'ฉันชื่อ Nori ผู้ดูแลข้อมูล: ช่วยตรวจข้อมูลผิดปกติก่อนทำรายงานยอดขาย'},
 {id:'design',name:'Design Studio',x:-5.6,z:4.4,color:'#ffae86',text:'ฉันชื่อ Pim นักออกแบบ: ช่วยออกแบบหน้าเว็บไซต์และตรวจความชัดเจนของข้อความ'},
 {id:'meeting',name:'Meeting Room',x:5.4,z:-3.7,color:'#75e6bd',text:'ฉันชื่อ Alex ผู้ประสานงาน: รับรายงานจาก Data Room และฝึกนำการประชุมให้ทีมทำงานทันเวลา'},
-{id:'reward',name:'Reward Room',x:5.5,z:4.4,color:'#ffe285',text:'ฉันชื่อ Sol ผู้ดูแลรางวัล: สามารถรับ XP และ Coins จากภารกิจ AI Lab และ Data Room'}];
+{id:'reward',name:'Reward Room',x:5.5,z:4.4,color:'#ffe285',text:'ฉันชื่อ Sol ผู้ดูแลรางวัล: นำ Coins ที่สะสมจากภารกิจมาแลกของตกแต่งตัวละครและดูถ้วยรางวัล'}];
 const B=(x,y,z,w,h,d,c,solid=false,a=0)=>{meshes.push([x,y,z,w,h,d,c,a]);if(solid)boxes.push({x,z,w,d});};
 const floor=(x,z,w,d,c)=>B(x,-.065,z,w,.13,d,c);
 const wall=(x,z,w,d,c=0x58617c)=>{B(x,.65,z,w,1.3,d,c,true);const main=meshes.at(-1);main[8]='wall';B(x,1.33,z,w+.025,.09,d+.025,0xa1aac4);const trim=meshes.at(-1);trim[8]='trim';trim[9]=main;};
@@ -41,7 +41,7 @@ for(let i=0;i<4;i++){B(-6.85+i*.3,1.6,6.72,.23,.45,.07,[0xc8a8f0,0xf3b56f,0x70b7
 export const npcs=[{x:.98,z:-.63,angle:0,color:0x3e9f9c,name:'Mira',station:'reception'},{x:-6.7,z:-3.35,angle:.8,color:0x3f91bc,name:'Byte',station:'ai'},{x:1.35,z:-4.85,angle:-.8,color:0x8674bc,name:'Nori',station:'data'},{x:-6.55,z:4.1,angle:1,color:0xc77757,name:'Pim',station:'design'},{x:6.75,z:-3.5,angle:-1,color:0x5e9d79,name:'Alex',station:'meeting'},{x:6.75,z:4.1,angle:-1,color:0xc19348,name:'Sol',station:'reward'}];
 for(const n of npcs){if(!boxes.some(b=>Math.abs(b.x-n.x)<b.w/2+.28&&Math.abs(b.z-n.z)<b.d/2+.28))boxes.push({x:n.x,z:n.z,w:.42,d:.42});}
 export function drawDoor(r,d){const w=2.14*(1-d.progress);if(w>.03){r.box(d.x-(2.14-w)/2,.81,d.z,w,1.58,.12,0x75b8d4);r.box(d.x-(2.14-w)/2,.18,d.z,w,.14,.15,0x39516a);r.box(d.x-(2.14-w)/2,1.55,d.z,w,.12,.15,0x39516a);}}
-export function drawPlayer(r,p,angle,m,time,color=0x7669c9,npc=false){
+export function drawPlayer(r,p,angle,m,time,color=0x7669c9,npc=false,appearance={}){
  const {x,z}=p,c=Math.cos(angle),s=Math.sin(angle),wave=Math.sin(m.phase),stride=wave*.23*m.blend*(1+m.run*.35),bob=(1-Math.cos(m.phase*2))*.035*m.blend+.012*Math.sin(time*2)*(1-m.blend);
  const part=(lx,y,lz,w,h,d,col)=>{const draw=r.rounded&&Math.min(w,h,d)>=.11?r.rounded:r.box;draw(x+lx*c+lz*s,y+bob,z-lx*s+lz*c,w,h,d,col,angle);};
  r.box(x,.057,z,.72,.016,.68,0x68778f,angle);
@@ -50,5 +50,5 @@ export function drawPlayer(r,p,angle,m,time,color=0x7669c9,npc=false){
  for(const side of [-1,1]){const f=-stride*side*.75;part(side*.36,.82,f,.19,.29,.23,color);part(side*.36,.60,f,.16,.22,.19,0xeec4a4);}
  part(0,1.09,0,.25,.17,.25,0xeec4a4);part(0,1.34,0,.60,.47,.53,0xeec4a4);part(0,1.57,-.025,.62,.16,.56,0x473443);part(0,1.65,-.04,.48,.08,.45,0x473443);part(0,1.33,-.24,.59,.39,.11,0x473443);part(-.25,1.44,.10,.11,.26,.34,0x473443);part(.21,1.51,.24,.26,.13,.09,0x473443);
  for(const side of [-1,1]){part(side*.132,1.36,.273,.072,.073,.026,0x30374b);part(side*.132-.012,1.375,.289,.023,.023,.013,0xffffff);part(side*.20,1.25,.267,.08,.035,.016,0xe9a895);}
- part(0,1.25,.276,.09,.027,.02,0x9b6267);if(!npc){part(0,.78,-.25,.42,.45,.23,0xe9b44e);part(0,.73,-.38,.28,.19,.04,0xf9d36a);for(const side of [-1,1])part(side*.18,.8,.185,.055,.35,.04,0xd9a54a);}else{part(.13,.83,.20,.12,.14,.035,0xf3dfaa);}
+ part(0,1.25,.276,.09,.027,.02,0x9b6267);if(!npc){part(0,.78,-.25,.42,.45,.23,appearance.pack??0xe9b44e);if(appearance.badge!=null)part(.16,.88,.205,.115,.115,.04,appearance.badge);part(0,.73,-.38,.28,.19,.04,0xf9d36a);for(const side of [-1,1])part(side*.18,.8,.185,.055,.35,.04,0xd9a54a);}else{part(.13,.83,.20,.12,.14,.035,0xf3dfaa);}
 }
