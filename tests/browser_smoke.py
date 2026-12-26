@@ -23,6 +23,8 @@ with sync_playwright() as p:
             page.wait_for_timeout(250)
             page.locator('#graphics').select_option('medium')
             page.wait_for_timeout(450)
+            assert page.locator('#level').inner_text()=='1'
+            assert page.locator('#skill-points').inner_text()=='0'
             assert page.locator('#interact').is_enabled(), mode
             page.locator('#interact').click();assert page.locator('#dialog').is_visible();assert 'Mira' in page.locator('#dialog-title').inner_text();assert page.locator('#xp').inner_text()=='20'
             travel=page.locator('#game').get_attribute('data-npc-travel');page.wait_for_timeout(500);assert page.locator('#game').get_attribute('data-npc-travel')==travel,'NPCs should pause during dialogue'
@@ -157,7 +159,24 @@ with sync_playwright() as p:
                 assert page.locator('#inventory-count').inner_text()=='0'
                 assert page.locator('#xp').inner_text()=='330'
                 print('Handoff unlock, report inventory, real walk, delivery, claim and reload PASS')
-            page.locator('#reset').click();page.wait_for_timeout(150);assert page.locator('#xp').inner_text()=='0';assert page.locator('#progress').inner_text()=='0 / 6';assert page.locator('#inventory-count').inner_text()=='0';assert page.locator('#game').get_attribute('data-handoff-claimed')=='false';assert not errors,errors
+                assert page.locator('#level').inner_text()=='3'
+                assert page.locator('#skill-points').inner_text()=='2'
+                page.locator('#profile-button').click()
+                assert page.locator('#profile-panel').is_visible()
+                assert page.locator('[data-achievement=team-player]').get_attribute('data-earned')=='true'
+                assert page.locator('[data-achievement=level-three]').get_attribute('data-earned')=='true'
+                page.locator('[data-skill=ai-foundation]').click()
+                assert page.locator('#skill-points').inner_text()=='1'
+                page.locator('[data-skill=data-foundation]').click()
+                assert page.locator('#skill-points').inner_text()=='0'
+                assert not page.locator('[data-skill=communication-foundation]').is_enabled()
+                assert not page.locator('[data-skill=ai-advanced]').is_enabled()
+                page.locator('#close-dialog').click()
+                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+                assert page.locator('#skill-points').inner_text()=='0'
+                assert page.locator('#game').get_attribute('data-unlocked-skills')=='["ai-foundation","data-foundation"]'
+                print('Level, skill point allocation, achievement and save PASS')
+            page.locator('#reset').click();page.wait_for_timeout(150);assert page.locator('#xp').inner_text()=='0';assert page.locator('#progress').inner_text()=='0 / 6';assert page.locator('#inventory-count').inner_text()=='0';assert page.locator('#game').get_attribute('data-handoff-claimed')=='false';assert page.locator('#level').inner_text()=='1';assert page.locator('#skill-points').inner_text()=='0';assert page.locator('#game').get_attribute('data-unlocked-skills')=='[]';assert not errors,errors
             # Capture actual game rendering, not concept art.
             page.wait_for_timeout(600);page.screenshot(path=str(root/('screenshot-'+mode+'.png')))
             print(f'{mode} ({page.locator("#game").get_attribute("data-renderer")}): ready, interaction, XP deduplication, movement, reset, no JS errors PASS')
