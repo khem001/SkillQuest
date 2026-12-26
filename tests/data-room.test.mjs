@@ -1,0 +1,18 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {dataEngine as e,DATA_REWARD,evaluateRows,evaluateActions} from '../src/quests/data-room.mjs';import {createQuestEngine,readQuest,writeQuest,sumRewards} from '../src/quests/engine.mjs';
+const rows=['r3','r4','r5'],actions=['duplicate','missing','negative'],active=()=>e.accept(e.initial()),stage2=()=>e.submit(active(),rows).state,done=()=>e.submit(stage2(),actions).state;
+test('data rows accept unordered exact set',()=>assert.ok(evaluateRows([...rows].reverse()).ok));
+test('original duplicate row must be retained',()=>assert.equal(evaluateRows(['r2','r4','r5']).ok,false));
+test('invalid rows rejected',()=>assert.equal(evaluateRows(['r3','r3']).reason,'invalid'));
+test('incorrect actions rejected',()=>assert.equal(evaluateActions(['guess','delete']).ok,false));
+test('inactive quest cannot advance',()=>assert.equal(e.submit(e.initial(),rows).state.phase,'available'));
+test('wrong answer allows retry',()=>{const s=e.submit(active(),['r1']).state;assert.equal(s.stage,0);assert.equal(s.attempts,1);assert.equal(e.submit(s,rows).state.stage,1);});
+test('stage one advances without completing',()=>{const s=stage2();assert.equal(s.phase,'active');assert.equal(s.stage,1);assert.equal(e.claim(s).reward,null);});
+test('data quest completes after both stages',()=>{const s=done();assert.equal(s.phase,'completed');assert.equal(s.attempts,2);assert.equal(s.claimed,false);});
+test('unique data reward',()=>{const c=e.claim(done());assert.deepEqual(c.reward,DATA_REWARD);assert.equal(e.claim(c.state).reward,null);assert.deepEqual(e.rewardFor(c.state),DATA_REWARD);});
+test('unclaimed reward contributes zero',()=>assert.deepEqual(e.rewardFor(done()),{xp:0,coins:0,dataSkillXp:0}));
+test('invalid stage restores safe initial state',()=>assert.deepEqual(e.restore({phase:'active',stage:9,claimed:true}),e.initial()));
+test('active save cannot claim',()=>assert.equal(e.restore({...stage2(),claimed:true}).claimed,false));
+test('save restores second stage and claimed completion',()=>{let v;const s={getItem:()=>v,setItem:(k,x)=>v=x};assert.ok(writeQuest(s,'test',stage2()));assert.deepEqual(readQuest(s,'test',e),stage2());const c=e.claim(done()).state;writeQuest(s,'test',c);assert.equal(e.claim(readQuest(s,'test',e)).reward,null);});
+test('corrupt storage safe',()=>{assert.deepEqual(readQuest({getItem:()=>'{bad'},'test',e),e.initial());assert.equal(writeQuest(null,'test',active()),false);});
+test('reward aggregation preserves skill categories',()=>assert.deepEqual(sumRewards({xp:100,coins:50,aiSkillXp:30},DATA_REWARD),{xp:220,coins:110,aiSkillXp:30,dataSkillXp:40}));
+test('quest supports unlock prerequisites',()=>{const q=createQuestEngine({stages:[{evaluate:evaluateRows}],reward:{xp:1},unlock:c=>c?.intro===true});assert.equal(q.accept(q.initial(),{}).phase,'available');assert.equal(q.accept(q.initial(),{intro:true}).phase,'active');});

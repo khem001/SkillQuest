@@ -89,6 +89,42 @@ with sync_playwright() as p:
                 assert page.locator('#xp').inner_text()=='110'
                 assert page.locator('#game').get_attribute('data-ai-claimed')=='true'
                 print('AI Lab quest wrong-order retry, robot delivery, reward and persistent save PASS')
+                page.wait_for_timeout(300)
+                def go_data():
+                    move_until(['w','a'],0,-2.1,-1)
+                    move_until(['w','d'],1,-4.6,-1)
+                    move_until(['s','d'],0,-.9,1)
+                    page.locator('#interact').click()
+                    assert 'Nori' in page.locator('#dialog-title').inner_text(),pos()
+                go_data()
+                page.locator('[data-data-action=accept]').click()
+                page.locator('[data-data-action=r1]').click()
+                page.locator('[data-data-action=submit]').click()
+                assert page.locator('#data-hint').inner_text()
+                assert page.locator('#game').get_attribute('data-data-stage')=='0'
+                page.locator('[data-data-action=r1]').click()
+                for cmd in ['r3','r4','r5']:page.locator('[data-data-action='+cmd+']').click()
+                page.locator('[data-data-action=submit]').click()
+                assert page.locator('#game').get_attribute('data-data-stage')=='1'
+                page.locator('#close-dialog').click()
+                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000);page.wait_for_timeout(300)
+                assert page.locator('#game').get_attribute('data-data-stage')=='1'
+                go_data()
+                for cmd in ['duplicate','missing','negative']:page.locator('[data-data-action='+cmd+']').click()
+                page.locator('[data-data-action=submit]').click()
+                assert page.locator('#game').get_attribute('data-data-phase')=='completed'
+                assert page.locator('#xp').inner_text()=='120'
+                page.locator('[data-data-action=claim]').click()
+                assert page.locator('#xp').inner_text()=='240'
+                assert page.locator('#coins').inner_text()=='110'
+                assert page.locator('#data-skill').inner_text()=='40'
+                assert page.locator('#ai-skill').inner_text()=='30'
+                assert page.locator('[data-data-action=claim]').count()==0
+                page.locator('#close-dialog').click()
+                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+                assert page.locator('#xp').inner_text()=='240'
+                assert page.locator('#game').get_attribute('data-data-claimed')=='true'
+                print('Data Room multi-stage, retry, saved stage and unique rewards PASS')
             page.locator('#reset').click();page.wait_for_timeout(150);assert page.locator('#xp').inner_text()=='0';assert page.locator('#progress').inner_text()=='0 / 6';assert not errors,errors
             # Capture actual game rendering, not concept art.
             page.wait_for_timeout(600);page.screenshot(path=str(root/('screenshot-'+mode+'.png')))

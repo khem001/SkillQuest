@@ -3,10 +3,10 @@ export const meshes=[],boxes=[];
 export const stations=[
 {id:'reception',name:'Lobby · Reception',x:0,z:1.75,color:'#ffd166',text:'ยินดีต้อนรับสู่ SkillQuest! ลองเดินสำรวจสำนักงานและโต้ตอบกับจุดต่าง ๆ เพื่อรับ XP'},
 {id:'ai',name:'AI Lab',x:-5.3,z:-3.5,color:'#66ddfa',text:'จุดทดลอง AI: ฉันชื่อ Byte ผู้ดูแลหุ่นยนต์ของสำนักงาน ช่วยจัดลำดับคำสั่งเพื่อส่งเอกสารให้ถูกห้อง'},
-{id:'data',name:'Data Room',x:0,z:-5.1,color:'#a99bff',text:'ฉันชื่อ Nori ผู้ดูแลข้อมูล: ภารกิจค้นหาข้อมูลผิดปกติยังไม่เปิดใช้งาน'},
+{id:'data',name:'Data Room',x:0,z:-5.1,color:'#a99bff',text:'ฉันชื่อ Nori ผู้ดูแลข้อมูล: ช่วยตรวจข้อมูลผิดปกติก่อนทำรายงานยอดขาย'},
 {id:'design',name:'Design Studio',x:-5.6,z:4.4,color:'#ffae86',text:'ฉันชื่อ Pim นักออกแบบ: ภารกิจจัดองค์ประกอบจะถูกเพิ่มภายหลัง'},
 {id:'meeting',name:'Meeting Room',x:5.4,z:-3.7,color:'#75e6bd',text:'ฉันชื่อ Alex ผู้ประสานงาน: ภารกิจจำลองสถานการณ์การสื่อสารจะถูกเพิ่มภายหลัง'},
-{id:'reward',name:'Reward Room',x:5.5,z:4.4,color:'#ffe285',text:'ฉันชื่อ Sol ผู้ดูแลรางวัล: Build นี้มี XP จากการสำรวจเท่านั้น'}];
+{id:'reward',name:'Reward Room',x:5.5,z:4.4,color:'#ffe285',text:'ฉันชื่อ Sol ผู้ดูแลรางวัล: สามารถรับ XP และ Coins จากภารกิจ AI Lab และ Data Room'}];
 const B=(x,y,z,w,h,d,c,solid=false,a=0)=>{meshes.push([x,y,z,w,h,d,c,a]);if(solid)boxes.push({x,z,w,d});};
 const floor=(x,z,w,d,c)=>B(x,-.065,z,w,.13,d,c);
 const wall=(x,z,w,d,c=0x58617c)=>{B(x,.65,z,w,1.3,d,c,true);const main=meshes.at(-1);main[8]='wall';B(x,1.33,z,w+.025,.09,d+.025,0xa1aac4);const trim=meshes.at(-1);trim[8]='trim';trim[9]=main;};

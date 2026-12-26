@@ -9,3 +9,5 @@
 #graphics{font:inherit;font-size:11px;color:#e7edff;background:#35415b;border:1px solid #8490b060;border-radius:7px;padding:6px;max-width:85px}@media(max-width:650px){#graphics{font-size:9px;max-width:59px;padding:4px}.stats{flex-wrap:wrap;justify-content:flex-end;max-width:56vw}}
 
 .npc-marker{font-size:10px;background:#203a47e8;padding:3px 6px}.dialog-card #npc-dialog-panel{display:grid;gap:7px;margin-bottom:12px}.dialog-card #npc-dialog-panel button{font-size:13px;padding:8px 10px;text-align:left}
+
+#data-quest-panel{display:grid;gap:7px;margin-bottom:12px}.data-choices{display:grid;gap:4px}.dialog-card .data-choices button{font-size:12px;text-align:left;padding:7px 9px;background:#394965;border-color:#8292ad}.dialog-card .data-choices button[aria-pressed=true]{background:#375f64;border-color:#91e1c0;color:#e1ffef}.data-header{font-size:11px!important;margin:0;color:#cbd9f0!important}#data-hint{font-size:12px;color:#ffd38a;margin:0;min-height:1em}

@@ -1,5 +1,5 @@
-# SkillQuest — Office Quest / Build 006
+# SkillQuest — Office Quest / Build 007
 
-Retains Build 005 graphics presets, wall cutaways, Three.js/Rapier, minimap, saves and complete AI Lab mission. Adds two mobile staff NPCs, Kai and Lin, with scheduled patrols, A* static obstacle navigation, proximity greeting, walking animations, player/NPC separation, dynamic player collision and two dialogue choices. Six original quest NPCs stay at their stations so missions remain discoverable. Roaming staff yield to nearby players and one another; they do not dynamically plan around moving actors or use AI APIs. Dialogue choices give guidance without awarding duplicate exploration XP.
+Adds a shared quest lifecycle for AI Lab and Data Room (stage evaluators, prerequisites, verification, completion, claim, restore, derived rewards). Preserves the legacy AI Lab save format and robot simulation. Data Room has a two-stage sales-data quality puzzle using fictional records: identify duplicate, missing and negative quantities, then choose safe handling methods. Separate quest saves, combined XP/coins and separate skill XP. No AI calls, real customer data or course catalog. Inventory and further rooms are planned; unlock prerequisites are supported by the engine but not required for the two available quests.
 
-Node 22: npm install, npm run check, open dist/index.html. CI covers route validity, patrol lifecycle, dynamic colliders and existing browser regression. Physical device testing and Pages publishing remain outstanding. No company or personal data included.
+Node 22: npm install, npm run check, open dist/index.html. CI runs old and new unit and browser regression tests. Physical device tests and Pages deployment are not yet complete.
