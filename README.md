@@ -1,5 +1,11 @@
-# SkillQuest — Office Quest / Build 014
+# SkillQuest — Office Quest / Build 015 Alpha
 
-Graphics polish: revised lighting and color balance, instanced spherical ground shadows, facial details and decorative room accents without collider changes. Responsive HUD, portrait layout, touch slow-walk and pinch zoom. Optional Auto FPS reduces render resolution after sustained low frame rates and restores it gradually; simulation and manual quality presets remain unchanged. Existing quests, save keys and local-only course imports remain intact.
+Playable browser prototype: six rooms, AI robot, data quality, report delivery, design layout/contrast, meeting decisions, level/skill tree, virtual cosmetic shop and optional local course recommendations. Start menu supports continuing local saves and explicit reset confirmation. Desktop keyboard and mobile touch; graphics presets and optional adaptive resolution.
 
-Node 22: npm install, npm run check, open dist/index.html. CI checks render budgets, adaptation logic, touch and portrait layout alongside previous missions. No physical tablet FPS measurements yet; visuals remain procedural low-poly geometry rather than imported rigged GLB models. Pages publication remains outstanding.
+## Run
+Node 22: npm install --no-audit --no-fund; npm run check; open dist/index.html. For local HTTP use python -m http.server 8000 --directory dist. The build fails if the self-contained HTML exceeds 15 MiB. CI runs all unit and browser tests before packaging.
+
+## Publish (repository owner)
+Pages is opt-in: Settings > Pages > Build and deployment > Source: GitHub Actions. Settings > Secrets and variables > Actions > Variables: create PUBLISH_ALPHA=true. The next push to build/015-alpha runs full regression first, uploads only dist, and deploys through github-pages environment on success. No private catalog, CSV, or user save is published. Do not use a failed build artifact as the public release. The default branch remains unchanged until reviewed.
+
+Local saves are per browser/origin; new hosting origin does not automatically transfer old saves. No account sync. Alpha has procedural low-poly visuals and simulated browser tests; physical tablet FPS and user acceptance remain unverified.

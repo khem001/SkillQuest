@@ -21,7 +21,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: skillquest-build014
+          name: skillquest-build015
           path: |
             dist/index.html
             package-lock.json
@@ -29,3 +29,22 @@ jobs:
             screenshot-touch.png
             screenshot-portrait.png
             failure-*.png
+      - name: Upload Pages package (opt-in)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/build/015-alpha' && vars.PUBLISH_ALPHA == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/build/015-alpha' && vars.PUBLISH_ALPHA == 'true'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy tested Alpha
+        id: deployment
+        uses: actions/deploy-pages@v4

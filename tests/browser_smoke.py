@@ -6,8 +6,17 @@ with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,args=['--no-sandbox','--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
     for mode, options in [('desktop',{'viewport':{'width':1280,'height':800}}),('touch',{'viewport':{'width':900,'height':600},'has_touch':True,'is_mobile':True})]:
         page=browser.new_page(**options); errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
+        def enter_game():
+            page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+            assert page.locator('#alpha-menu').is_visible()
+            page.locator('#menu-continue').click()
+            assert not page.locator('#alpha-menu').is_visible()
+        def reset_game():
+            page.locator('#reset').click()
+            page.locator('#menu-new').click()
+            page.locator('#menu-reset').click()
         try:
-            page.goto((root/'dist/index.html').as_uri());page.wait_for_selector('#game[data-ready=true]',timeout=30000);page.wait_for_timeout(450)
+            page.goto((root/'dist/index.html').as_uri());enter_game();page.wait_for_timeout(450)
             assert page.locator('#game').get_attribute('data-renderer')=='three', mode
             assert page.locator('#game').get_attribute('data-physics')=='rapier', mode
             assert page.locator('#minimap').is_visible(), mode
@@ -16,7 +25,7 @@ with sync_playwright() as p:
             assert page.locator('#game').get_attribute('data-quality')=='medium'
             page.locator('#graphics').select_option('low')
             page.wait_for_function("() => document.querySelector('#game').dataset.quality==='low'")
-            page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+            page.reload();enter_game()
             assert page.locator('#graphics').input_value()=='low'
             page.locator('#graphics').select_option('high')
             page.wait_for_function("() => document.querySelector('#game').dataset.quality==='high'")
@@ -31,7 +40,8 @@ with sync_playwright() as p:
             page.locator('#close-dialog').click()
             page.locator('#interact').click();assert page.locator('#xp').inner_text()=='20';page.locator('#close-dialog').click()
             def pos():return tuple(float(page.locator('#game').get_attribute('data-'+axis)) for axis in ('x','z'))
-            page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000);page.wait_for_timeout(450);assert page.locator('#xp').inner_text()=='20', 'save reload'
+            page.reload();enter_game();page.wait_for_timeout(450);assert page.locator('#xp').inner_text()=='20', 'save reload'
+            page.locator('#reset').click();page.locator('#menu-new').click();page.locator('#menu-cancel').click();page.locator('#menu-continue').click();assert page.locator('#xp').inner_text()=='20'
             before=pos()
             if mode=='desktop':
                 page.keyboard.down('d')
@@ -48,7 +58,7 @@ with sync_playwright() as p:
             page.wait_for_function("target => Math.abs(Number(document.querySelector('#game').dataset.yaw)-target)<.03",arg=old_yaw+math.pi/2,timeout=10000)
             new_yaw=float(page.locator('#game').get_attribute('data-yaw'));assert abs(new_yaw-old_yaw-math.pi/2)<.03,(old_yaw,new_yaw)
             if mode=='desktop':
-                page.locator('#reset').click();page.wait_for_timeout(200)
+                reset_game();page.wait_for_timeout(200)
                 def move_until(keys,axis,target,direction):
                     # Frame-synchronous key events through the real input handler.
                     # No position/state injection; retain movement and Rapier collisions.
@@ -96,7 +106,7 @@ with sync_playwright() as p:
                 assert page.locator('#ai-skill').inner_text()=='30'
                 assert page.locator('[data-command=claim]').count()==0
                 page.locator('#close-dialog').click()
-                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+                page.reload();enter_game()
                 assert page.locator('#xp').inner_text()=='110'
                 assert page.locator('#game').get_attribute('data-ai-claimed')=='true'
                 print('AI Lab quest wrong-order retry, robot delivery, reward and persistent save PASS')
@@ -119,7 +129,7 @@ with sync_playwright() as p:
                 page.locator('[data-data-action=submit]').click()
                 assert page.locator('#game').get_attribute('data-data-stage')=='1'
                 page.locator('#close-dialog').click()
-                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000);page.wait_for_timeout(300)
+                page.reload();enter_game();page.wait_for_timeout(300)
                 assert page.locator('#game').get_attribute('data-data-stage')=='1'
                 go_data()
                 for cmd in ['duplicate','missing','negative']:page.locator('[data-data-action='+cmd+']').click()
@@ -133,7 +143,7 @@ with sync_playwright() as p:
                 assert page.locator('#ai-skill').inner_text()=='30'
                 assert page.locator('[data-data-action=claim]').count()==0
                 page.locator('#close-dialog').click()
-                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+                page.reload();enter_game()
                 assert page.locator('#xp').inner_text()=='240'
                 assert page.locator('#game').get_attribute('data-data-claimed')=='true'
                 print('Data Room multi-stage, retry, saved stage and unique rewards PASS')
@@ -145,7 +155,7 @@ with sync_playwright() as p:
                 assert page.locator('#game').get_attribute('data-handoff-target')=='meeting'
                 assert page.locator('[data-handoff-action=pickup]').count()==0
                 page.locator('#close-dialog').click()
-                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000);page.wait_for_timeout(300)
+                page.reload();enter_game();page.wait_for_timeout(300)
                 assert page.locator('#inventory-count').inner_text()=='1'
                 move_until(['w','a'],0,-2.1,-1)
                 move_until(['w','d'],1,-2.0,-1)
@@ -164,7 +174,7 @@ with sync_playwright() as p:
                 assert page.locator('#communication-skill').inner_text()=='20'
                 assert page.locator('[data-handoff-action=claim]').count()==0
                 page.locator('#close-dialog').click()
-                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+                page.reload();enter_game()
                 assert page.locator('#game').get_attribute('data-handoff-claimed')=='true'
                 assert page.locator('#inventory-count').inner_text()=='0'
                 assert page.locator('#xp').inner_text()=='330'
@@ -182,7 +192,7 @@ with sync_playwright() as p:
                 assert not page.locator('[data-skill=communication-foundation]').is_enabled()
                 assert not page.locator('[data-skill=ai-advanced]').is_enabled()
                 page.locator('#close-dialog').click()
-                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+                page.reload();enter_game()
                 assert page.locator('#skill-points').inner_text()=='0'
                 assert page.locator('#game').get_attribute('data-unlocked-skills')=='["ai-foundation","data-foundation"]'
                 print('Level, skill point allocation, achievement and save PASS')
@@ -216,7 +226,7 @@ with sync_playwright() as p:
                 assert page.locator('#design-skill').inner_text()=='50'
                 assert page.locator('[data-design-action=claim]').count()==0
                 page.locator('#close-dialog').click()
-                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+                page.reload();enter_game()
                 assert page.locator('#game').get_attribute('data-design-claimed')=='true'
                 assert page.locator('#level').inner_text()=='4'
                 page.locator('#profile-button').click()
@@ -244,7 +254,7 @@ with sync_playwright() as p:
                 page.locator('[data-meeting-action=verify]').click()
                 assert page.locator('#game').get_attribute('data-meeting-stage')=='2'
                 page.locator('#close-dialog').click()
-                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000);page.wait_for_timeout(300)
+                page.reload();enter_game();page.wait_for_timeout(300)
                 assert page.locator('#game').get_attribute('data-meeting-stage')=='2'
                 go_meeting()
                 page.locator('[data-meeting-action=written]').click()
@@ -255,7 +265,7 @@ with sync_playwright() as p:
                 assert page.locator('#communication-skill').inner_text()=='50'
                 assert page.locator('[data-meeting-action=claim]').count()==0
                 page.locator('#close-dialog').click()
-                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+                page.reload();enter_game()
                 assert page.locator('#game').get_attribute('data-meeting-claimed')=='true'
                 assert page.locator('#xp').inner_text()=='630'
                 page.locator('#profile-button').click()
@@ -279,7 +289,7 @@ with sync_playwright() as p:
                 assert page.locator('#coins').inner_text()=='185'
                 assert page.locator('#cosmetic-count').inner_text()=='2'
                 page.locator('#close-dialog').click()
-                page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+                page.reload();enter_game()
                 assert page.locator('#coins').inner_text()=='185'
                 assert page.locator('#game').get_attribute('data-shop-equipped')=='{"shirt":"teal-shirt","pack":"blue-pack","badge":null}'
                 assert page.locator('#game').get_attribute('data-coins-spent')=='95'
@@ -302,11 +312,11 @@ with sync_playwright() as p:
                 assert page.locator('.course-card').count()==0
                 page.locator('#close-dialog').click()
                 print('Local catalog import, recommendation, safe link and clear PASS')
-            page.locator('#reset').click();page.wait_for_timeout(150);assert page.locator('#xp').inner_text()=='0';assert page.locator('#progress').inner_text()=='0 / 6';assert page.locator('#inventory-count').inner_text()=='0';assert page.locator('#game').get_attribute('data-handoff-claimed')=='false';assert page.locator('#game').get_attribute('data-meeting-claimed')=='false';assert page.locator('#level').inner_text()=='1';assert page.locator('#skill-points').inner_text()=='0';assert page.locator('#game').get_attribute('data-unlocked-skills')=='[]';assert page.locator('#coins').inner_text()=='0';assert page.locator('#cosmetic-count').inner_text()=='0';assert not errors,errors
+            reset_game();page.wait_for_timeout(150);assert page.locator('#xp').inner_text()=='0';assert page.locator('#progress').inner_text()=='0 / 6';assert page.locator('#inventory-count').inner_text()=='0';assert page.locator('#game').get_attribute('data-handoff-claimed')=='false';assert page.locator('#game').get_attribute('data-meeting-claimed')=='false';assert page.locator('#level').inner_text()=='1';assert page.locator('#skill-points').inner_text()=='0';assert page.locator('#game').get_attribute('data-unlocked-skills')=='[]';assert page.locator('#coins').inner_text()=='0';assert page.locator('#cosmetic-count').inner_text()=='0';assert not errors,errors
             page.wait_for_function("() => Number(document.querySelector('#game').dataset.instances)>0",timeout=10000)
             assert int(page.locator('#game').get_attribute('data-instances'))<2048
             page.locator('#auto-render').check()
-            page.reload();page.wait_for_selector('#game[data-ready=true]',timeout=30000)
+            page.reload();enter_game()
             assert page.locator('#auto-render').is_checked()
             page.locator('#auto-render').uncheck()
             assert page.locator('#game').get_attribute('data-quality')=='medium'
