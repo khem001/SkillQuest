@@ -597,6 +597,124 @@ qa={'revision':'owner-f','base_revision':'owner-e','edit_region':'arms, wrists, 
 (out/'artist-qa.json').write_text(json.dumps(qa,indent=2))
 print('ARTIST_F_QA',json.dumps(qa))
 
+
+# ---- Revision G: tailored cloth apron and pocket, preserve F ----
+(out/'artist-qa-f.json').write_text(json.dumps(qa,indent=2))
+base_f=out/'owner-base-f.blend'
+bpy.ops.wm.save_as_mainfile(filepath=str(base_f))
+bpy.ops.wm.open_mainfile(filepath=str(base_f))
+scene=bpy.context.scene
+garment_region=('Apron bib','Pocket','Apron clasp')
+protected_f=snapshot_except(garment_region)
+old_g=remove_region(('Apron bib','Pocket'))
+assert len(old_g)==3,old_g
+body=bpy.data.objects['Torso']
+skirt=bpy.data.objects['Flared apron skirt']
+body_tree=bvh_for(body);skirt_tree=bvh_for(skirt)
+arms=[o for o in scene.objects if o.name.startswith('ArtistF continuous arm')]
+assert len(arms)==2
+
+def front_hit(trees,x,z):
+    hits=[]
+    for tree in trees:
+        hit,normal,idx,d=tree.ray_cast(Vector((x,-2,z)),Vector((0,1,0)))
+        if hit is not None:hits.append(hit.y)
+    if not hits:raise RuntimeError('Garment patch outside underlying surface: '+str((x,z)))
+    return min(hits)
+
+def cloth_patch(name,trees,cz,rz,width_bottom,width_top,material,thickness,hem_bend=0.):
+    # Closed tailored panel with rounded corners and a low-relief cloth surface.
+    # Raycast the actual substrate rather than using a flat floating box.
+    n=96;rings=20;count=1+n*rings
+    verts=[];faces=[]
+    for front in (True,False):
+        def point(a,r):
+            sa=math.sin(a);ca=math.cos(a)
+            ux=r*math.copysign(abs(ca)**.52,ca)
+            uz=r*math.copysign(abs(sa)**.52,sa)
+            w=width_bottom+(width_top-width_bottom)*(uz+1)*.5
+            x=ux*w
+            z=cz+rz*uz+hem_bend*ux*ux
+            y=front_hit(trees,x,z)
+            # A very shallow front relief and a back layer seated inside the cloth/body.
+            # The surface follows the torso's curvature, avoiding blocky corners.
+            relief=thickness*(.65+.35*(1-r*r))
+            relief+=.0025*math.cos(3*math.pi*ux)*(1-r*r)
+            return (x,y-relief if front else y+.007,z)
+        verts.append(point(0,0))
+        for j in range(1,rings+1):
+            for i in range(n):
+                verts.append(point(math.tau*i/n,j/rings))
+        b=0 if front else count
+        for i in range(n):
+            faces.append((b,b+1+i,b+1+(i+1)%n))
+        for j in range(rings-1):
+            for i in range(n):
+                a=b+1+j*n+i;c=b+1+j*n+(i+1)%n
+                faces.append((a,a+n,c+n,c))
+    rim=1+(rings-1)*n
+    for i in range(n):
+        a=rim+i;b=rim+(i+1)%n
+        faces.append((a,b,b+count,a+count))
+    data=bpy.data.meshes.new(name+' tailored surface');data.from_pydata(verts,[],faces);data.update()
+    bm=bmesh.new();bm.from_mesh(data)
+    bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(data);bm.free()
+    obj=bpy.data.objects.new(name,data);scene.collection.objects.link(obj)
+    data.materials.append(material)
+    for p in data.polygons:p.use_smooth=True
+    bpy.context.view_layer.update()
+    return obj
+
+canvas=bpy.data.materials['Coffee canvas']
+pocket_mat=bpy.data.materials['Pocket']
+bib_g=cloth_patch('ArtistG tailored apron bib',[body_tree,skirt_tree],.765,.188,.208,.175,canvas,.021,.004)
+bib_tree=bvh_for(bib_g)
+pocket_g=cloth_patch('ArtistG curved apron pocket',[bib_tree],.636,.045,.102,.105,pocket_mat,.014,.003)
+pocket_tree=bvh_for(pocket_g)
+thread=mat('G muted linen stitching',(.73,.56,.38),.82)
+# A gently curved seam follows the pocket face rather than projecting across it.
+seam_pts=[]
+for x in (-.083,-.056,-.028,0,.028,.056,.083):
+    z=.660+.005*(x/.083)**2
+    y=front_hit([pocket_tree],x,z)
+    seam_pts.append((x,y-.0015,z))
+seam_g=tube('ArtistG pocket stitched lip',seam_pts,[.65,1,1,1,1,1,.65],thread,.0035)
+# Seat the two original brass clasps on the newly shaped bib; no other changes.
+clasps=[o for o in scene.objects if o.name.startswith('Apron clasp')]
+assert len(clasps)==2,[o.name for o in clasps]
+for o in clasps:
+    p=o.matrix_world.translation
+    o.location.y=front_hit([bib_tree],p.x,p.z)-.008
+bpy.context.view_layer.update()
+garment_qa={}
+for obj,substrates in ((bib_g,[body_tree,skirt_tree]),(pocket_g,[bib_tree])):
+    tree=bvh_for(obj);top=topology(obj);comp=component_metrics(obj)
+    contacts=[len(tree.overlap(t)) for t in substrates]
+    collisions={a.name:len(tree.overlap(bvh_for(a))) for a in arms}
+    check={'topology':top,'components':comp,'substrate_contact_pairs':contacts,
+           'arm_overlap_pairs':collisions,'world_bounds':bounds_world([obj])}
+    garment_qa[obj.name]=check
+    assert top['nonmanifold_edges']==0 and top['degenerate_faces']==0,check
+    assert comp['components']==1 and comp['volume']>0 and sum(contacts)>0,check
+    assert not any(collisions.values()),check
+clasp_contacts={o.name:len(bib_tree.overlap(bvh_for(o))) for o in clasps}
+assert all(clasp_contacts.values()),clasp_contacts
+seam_contact=len(pocket_tree.overlap(bvh_for(seam_g)))
+assert seam_contact>0,seam_contact
+after_g=snapshot_except(('ArtistG ','Apron clasp'))
+changed=sorted(n for n in protected_f if after_g.get(n)!=protected_f[n])
+added=sorted(set(after_g)-set(protected_f))
+assert not changed and not added,{'changed':changed,'unexpected_added':added}
+qa={'revision':'owner-g','base_revision':'owner-f','edit_region':'apron bib, pocket, stitched lip and clasp seating only',
+    'protected_meshes':len(protected_f),'protected_changed':changed,'unexpected_added':added,
+    'removed_meshes':old_g,'garments':garment_qa,'clasp_contacts':clasp_contacts,'pocket_seam_contact':seam_contact,
+    'visual_review':'Required: compare F and G clothing close-up',
+    'limitations':['Static fitted garment; no cloth simulation or animation yet',
+                   'Head and body proportions unchanged; hands remain stylized',
+                   'Mobile triangle budget and rigging are pending']}
+(out/'artist-qa.json').write_text(json.dumps(qa,indent=2))
+print('ARTIST_G_QA',json.dumps(qa),flush=True)
+
 # Export the mesh-only asset before adding cameras/lighting. All materials are original.
 bpy.ops.object.select_all(action='DESELECT')
 meshes=[o for o in scene.objects if o.type=='MESH']
@@ -607,7 +725,7 @@ bpy.ops.wm.save_as_mainfile(filepath=str(out/'owner.blend'))
 tri=0
 for o in meshes:
     o.data.calc_loop_triangles();tri+=len(o.data.loop_triangles)
-report={'blender_version':bpy.app.version_string,'mesh_count':len(meshes),'triangles':tri,'glb_bytes':(out/'owner.glb').stat().st_size,'rigged':False,'license':'Original procedural prototype; no imported third-party assets','revision':'owner-f','quality_gate':'Visual review required; not production-approved'}
+report={'blender_version':bpy.app.version_string,'mesh_count':len(meshes),'triangles':tri,'glb_bytes':(out/'owner.glb').stat().st_size,'rigged':False,'license':'Original procedural prototype; no imported third-party assets','revision':'owner-g','quality_gate':'Visual review required; not production-approved'}
 assert report['glb_bytes']>1000 and tri>0
 (out/'report.json').write_text(json.dumps(report,indent=2))
 # Soft studio lighting and four independently rendered views.
