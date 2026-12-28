@@ -513,12 +513,37 @@ def component_metrics(obj):
     bm.free()
     return {'components':len(sizes),'component_sizes':sorted(sizes,reverse=True),'volume':round(volume,8)}
 
+# Blender's automatic suffixes do not encode anatomical side. Resolve all
+# source objects by role and world-space geometry before any destructive edits.
+bpy.context.view_layer.update()
+def spatial_side(obj):
+    bounds=bounds_world([obj])
+    lo,hi=bounds[0]
+    assert lo>0 or hi<0,{'ambiguous_side':obj.name,'bounds':bounds}
+    return -1 if hi<0 else 1
+
+source_groups={}
+source_manifest={}
+for side in (-1,1):
+    group=[]
+    for role in ('Arm','Hand','Thumb','Sleeve'):
+        candidates=[o for o in scene.objects if o.type=='MESH'
+                    and o.name.split('.')[0]==role and spatial_side(o)==side]
+        assert len(candidates)==1,{'role':role,'side':side,'matches':[o.name for o in candidates]}
+        group.append(candidates[0])
+    source_groups[side]=group
+    label='L' if side<0 else 'R'
+    source_manifest[label]={role:{'name':o.name,'world_bounds':bounds_world([o])}
+                            for role,o in zip(('Arm','Hand','Thumb','Sleeve'),group)}
+print('ARTIST_F_SOURCE_MAP',json.dumps(source_manifest),flush=True)
+
 arm_qa={};new_arms=[]
-for side,suffix in ((-1,''),(1,'.001')):
-    group=[bpy.data.objects[n+suffix] for n in ('Arm','Hand','Thumb')]
-    sleeve=bpy.data.objects['Sleeve'+suffix]
+for side in (-1,1):
+    group=source_groups[side][:3]
+    sleeve=source_groups[side][3]
     label='L' if side<0 else 'R'
     old_bounds=bounds_world(group)
+    assert all(spatial_side(o)==side for o in group+[sleeve])
     # Preserve the authored pose. Taper the oversized mitten gently and
     # retain the thumb as part of the same volume instead of a glued-on bead.
     hand=group[1];thumb=group[2]
@@ -548,6 +573,7 @@ for side,suffix in ((-1,''),(1,'.001')):
     bpy.context.view_layer.update()
     top=topology(arm);comp=component_metrics(arm)
     new_bounds=bounds_world([arm])
+    assert spatial_side(arm)==side,{'wrong_side':label,'bounds':new_bounds}
     sleeve_contact=len(bvh_for(arm).overlap(bvh_for(sleeve)))
     delta=max(abs(a-b) for old,new in zip(old_bounds,new_bounds) for a,b in zip(old,new))
     check={'topology':top,'component_metrics':comp,'old_bounds':old_bounds,'new_bounds':new_bounds,
@@ -564,7 +590,7 @@ added=sorted(set(after_f)-set(protected_e))
 assert not changed and not added,{'changed':changed,'unexpected_added':added}
 qa={'revision':'owner-f','base_revision':'owner-e','edit_region':'arms, wrists, palms and thumbs only',
     'protected_meshes':len(protected_e),'protected_changed':changed,'unexpected_added':added,
-    'arms':arm_qa,'visual_review':'Required: inspect full body and close-up hands',
+    'source_groups':source_manifest,'arms':arm_qa,'visual_review':'Required: inspect full body and close-up hands',
     'limitations':['Static arm union; no skinning or finger articulation yet',
                    'Sleeve intersections are intentional attachments',
                    'Clothing, head proportions and in-game performance not changed']}
