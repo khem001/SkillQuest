@@ -483,6 +483,94 @@ qa={'revision':'owner-e','base_revision':'owner-d','edit_region':'eyes, brows, c
 (out/'artist-qa.json').write_text(json.dumps(qa,indent=2))
 print('ARTIST_E_QA',json.dumps(qa))
 
+
+# ---- Revision F: continuous arm/wrist/hand surfaces, preserve E ----
+# Work from an E checkpoint, not from redesigned proportions or a new character.
+(out/'artist-qa-e.json').write_text(json.dumps(qa,indent=2))
+base_e=out/'owner-base-e.blend'
+bpy.ops.wm.save_as_mainfile(filepath=str(base_e))
+bpy.ops.wm.open_mainfile(filepath=str(base_e))
+scene=bpy.context.scene
+arm_region=('Arm','Hand','Thumb')
+protected_e=snapshot_except(arm_region)
+old_arms=[o for o in scene.objects if matches(o,arm_region)]
+assert len(old_arms)==6,[o.name for o in old_arms]
+def bounds_world(objects):
+    points=[o.matrix_world@v.co for o in objects for v in o.data.vertices]
+    return [[min(p[i] for p in points),max(p[i] for p in points)] for i in range(3)]
+def component_metrics(obj):
+    bm=bmesh.new();bm.from_mesh(obj.data)
+    unseen=set(bm.verts);sizes=[]
+    while unseen:
+        start=unseen.pop();stack=[start];count=0
+        while stack:
+            v=stack.pop();count+=1
+            for edge in v.link_edges:
+                n=edge.other_vert(v)
+                if n in unseen:unseen.remove(n);stack.append(n)
+        sizes.append(count)
+    volume=abs(bm.calc_volume(signed=True))
+    bm.free()
+    return {'components':len(sizes),'component_sizes':sorted(sizes,reverse=True),'volume':round(volume,8)}
+
+arm_qa={};new_arms=[]
+for side,suffix in ((-1,''),(1,'.001')):
+    group=[bpy.data.objects[n+suffix] for n in ('Arm','Hand','Thumb')]
+    sleeve=bpy.data.objects['Sleeve'+suffix]
+    label='L' if side<0 else 'R'
+    old_bounds=bounds_world(group)
+    # Preserve the authored pose. Taper the oversized mitten gently and
+    # retain the thumb as part of the same volume instead of a glued-on bead.
+    hand=group[1];thumb=group[2]
+    hand.scale.x*=.91;hand.scale.y*=.96
+    thumb.scale.x*=.90;thumb.scale.y*=.92
+    bpy.context.view_layer.update()
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in group:o.select_set(True)
+    bpy.context.view_layer.objects.active=group[0]
+    bpy.ops.object.join()
+    arm=bpy.context.object
+    bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+    arm.name='ArtistF continuous arm '+label
+    arm.data.name='F arm wrist hand '+label
+    arm.data.remesh_voxel_size=.0055
+    if hasattr(arm.data,'use_remesh_preserve_volume'):
+        arm.data.use_remesh_preserve_volume=True
+    bpy.ops.object.voxel_remesh()
+    # Smooth the union junctions without erasing the stylized silhouette.
+    smooth=arm.modifiers.new('Sculpted wrist and thumb blend','SMOOTH')
+    smooth.factor=.45;smooth.iterations=5
+    bpy.ops.object.modifier_apply(modifier=smooth.name)
+    # All of the arm, palm and thumb use the same skin material.
+    arm.data.materials.clear();arm.data.materials.append(bpy.data.materials['Peach skin'])
+    for poly in arm.data.polygons:
+        poly.material_index=0;poly.use_smooth=True
+    bpy.context.view_layer.update()
+    top=topology(arm);comp=component_metrics(arm)
+    new_bounds=bounds_world([arm])
+    sleeve_contact=len(bvh_for(arm).overlap(bvh_for(sleeve)))
+    delta=max(abs(a-b) for old,new in zip(old_bounds,new_bounds) for a,b in zip(old,new))
+    check={'topology':top,'component_metrics':comp,'old_bounds':old_bounds,'new_bounds':new_bounds,
+           'max_bounds_delta':round(delta,6),'sleeve_overlap_pairs':sleeve_contact}
+    arm_qa[label]=check
+    assert comp['components']==1 and comp['volume']>0,check
+    assert top['nonmanifold_edges']==0 and top['degenerate_faces']==0,check
+    assert delta<.045 and sleeve_contact>0,check
+    new_arms.append(arm)
+assert not bvh_for(new_arms[0]).overlap(bvh_for(new_arms[1]))
+after_f=snapshot_except(('ArtistF ',))
+changed=sorted(n for n in protected_e if after_f.get(n)!=protected_e[n])
+added=sorted(set(after_f)-set(protected_e))
+assert not changed and not added,{'changed':changed,'unexpected_added':added}
+qa={'revision':'owner-f','base_revision':'owner-e','edit_region':'arms, wrists, palms and thumbs only',
+    'protected_meshes':len(protected_e),'protected_changed':changed,'unexpected_added':added,
+    'arms':arm_qa,'visual_review':'Required: inspect full body and close-up hands',
+    'limitations':['Static arm union; no skinning or finger articulation yet',
+                   'Sleeve intersections are intentional attachments',
+                   'Clothing, head proportions and in-game performance not changed']}
+(out/'artist-qa.json').write_text(json.dumps(qa,indent=2))
+print('ARTIST_F_QA',json.dumps(qa))
+
 # Export the mesh-only asset before adding cameras/lighting. All materials are original.
 bpy.ops.object.select_all(action='DESELECT')
 meshes=[o for o in scene.objects if o.type=='MESH']
@@ -493,7 +581,7 @@ bpy.ops.wm.save_as_mainfile(filepath=str(out/'owner.blend'))
 tri=0
 for o in meshes:
     o.data.calc_loop_triangles();tri+=len(o.data.loop_triangles)
-report={'blender_version':bpy.app.version_string,'mesh_count':len(meshes),'triangles':tri,'glb_bytes':(out/'owner.glb').stat().st_size,'rigged':False,'license':'Original procedural prototype; no imported third-party assets','revision':'owner-e','quality_gate':'Visual review required; not production-approved'}
+report={'blender_version':bpy.app.version_string,'mesh_count':len(meshes),'triangles':tri,'glb_bytes':(out/'owner.glb').stat().st_size,'rigged':False,'license':'Original procedural prototype; no imported third-party assets','revision':'owner-f','quality_gate':'Visual review required; not production-approved'}
 assert report['glb_bytes']>1000 and tri>0
 (out/'report.json').write_text(json.dumps(report,indent=2))
 # Soft studio lighting and four independently rendered views.
@@ -516,4 +604,8 @@ for name,deg in [('front',0),('three-quarter',35),('side',90),('back',180)]:
 d.ortho_scale=1.25
 cam.location=(0,-5,1.65);aim(cam,(0,0,1.60))
 scene.render.filepath=str(out/'face-closeup.png');bpy.ops.render.render(write_still=True)
+# Body detail for sleeve, wrist, palm and thumb review.
+d.ortho_scale=1.26
+cam.location=(1.6,-5,1.1);aim(cam,(0,0,.70))
+scene.render.filepath=str(out/'body-closeup.png');bpy.ops.render.render(write_still=True)
 print('ASSET_REPORT',json.dumps(report))
