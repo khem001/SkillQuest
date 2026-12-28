@@ -22,7 +22,7 @@ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.m
 const woodTex=texture("wood"),linenTex=texture("linen"),shadowTex=texture("shadow");
 function tinted(c,kind="wood"){const key=c+kind;return mats[key]||(mats[key]=new T.MeshStandardMaterial({color:c,roughness:.8,map:kind==="wood"?woodTex:linenTex}))}
 const geoCache=new Map();function cached(key,fn){if(!geoCache.has(key))geoCache.set(key,fn());return geoCache.get(key)}
-function mesh(g,m,x,y,z,p=root){const o=new T.Mesh(g,typeof m==="string"?mat(m):m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}
+function mesh(g,m,x,y,z,p=root){const o=new T.Mesh(g,typeof m==="string"?mat(m):m&&m.isColor?mat("#"+m.getHexString()):m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}
 function box(w,h,d,c,x,y,z,p=root){return mesh(cached("b"+[w,h,d],()=>new T.BoxGeometry(w,h,d)),c,x,y,z,p)}
 function rounded(w,h,d,r,c,x,y,z,p=root){r=Math.min(r,w*.48,h*.48,d*.48);const key="r"+[w,h,d,r];const g=cached(key,()=>{const s=new T.Shape(),a=w/2-r,b=h/2-r,rr=r*.55; s.moveTo(-a+rr,-b);s.lineTo(a-rr,-b);s.quadraticCurveTo(a,-b,a,-b+rr);s.lineTo(a,b-rr);s.quadraticCurveTo(a,b,a-rr,b);s.lineTo(-a+rr,b);s.quadraticCurveTo(-a,b,-a,b-rr);s.lineTo(-a,-b+rr);s.quadraticCurveTo(-a,-b,-a+rr,-b);const g=new T.ExtrudeGeometry(s,{depth:Math.max(.004,d-2*r),bevelEnabled:true,bevelThickness:r,bevelSize:r,bevelSegments:3,steps:1,curveSegments:4});g.center();return g});return mesh(g,c,x,y,z,p)}
 function ball(rx,ry,rz,c,x,y,z,p=root){const o=mesh(cached("sphere",()=>new T.SphereGeometry(1,20,14)),c,x,y,z,p);o.scale.set(rx,ry,rz);return o}
