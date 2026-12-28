@@ -363,6 +363,126 @@ qa={'revision':'owner-d','base_revision':'owner-c','edit_region':'scalp/fringe o
 (out/'artist-qa.json').write_text(json.dumps(qa,indent=2))
 print('ARTIST_D_QA',json.dumps(qa))
 
+
+# ---- Revision E: surface-conforming facial details, preserve D hair and body ----
+(out/'artist-qa-d.json').write_text(json.dumps(qa,indent=2))
+base_d=out/'owner-base-d.blend'
+bpy.ops.wm.save_as_mainfile(filepath=str(base_d))
+bpy.ops.wm.open_mainfile(filepath=str(base_d))
+scene=bpy.context.scene
+face_region=('Eye white','Iris','Pupil','Catchlight','Small catchlight','Upper eyelid','Brow','Blush','Smile')
+protected_d=snapshot_except(face_region)
+removed_e=remove_region(face_region)
+assert len(removed_e)==17,removed_e
+face=bpy.data.objects['Face sculpt']
+face_tree=bvh_for(face)
+hair_tree=bvh_for(bpy.data.objects['ArtistD sculpted swept hair'])
+# Raycast against the actual sculpted head, not a generic ellipsoid.
+def face_surface(x,z,depth):
+    hit,normal,idx,d=face_tree.ray_cast(Vector((x,-2,z)),Vector((0,1,0)))
+    if hit is None:raise RuntimeError('Face patch outside head: '+str((x,z)))
+    return Vector((x,hit.y-depth,z))
+def patch_e(name,cx,cz,rx,rz,base,thick,material,shape='oval',bend=0.,tilt=0.,gradient=False):
+    n=80; rings=12; count=1+n*rings
+    verts=[]; faces=[]; weights=[]
+    for front in (True,False):
+        def point(theta,r):
+            ux=r*math.cos(theta); uz=r*math.sin(theta)
+            x=rx*ux
+            # Almond contour; rounded corners rather than stacked spherical beads.
+            z=rz*uz*(1-.27*abs(ux) if shape=='almond' else 1)
+            z+=bend*(1-ux*ux)+tilt*ux
+            depth=base+(thick*(.60+.40*(1-r*r)) if front else 0)
+            return tuple(face_surface(cx+x,cz+z,depth))
+        verts.append(point(0,0));weights.append(1.)
+        for j in range(1,rings+1):
+            r=j/rings
+            for i in range(n):
+                verts.append(point(math.tau*i/n,r))
+                weights.append((1-r*r)**2)
+        b=0 if front else count
+        for i in range(n):faces.append((b,b+1+i,b+1+(i+1)%n))
+        for j in range(rings-1):
+            for i in range(n):
+                a=b+1+j*n+i; c=b+1+j*n+(i+1)%n
+                faces.append((a,a+n,c+n,c))
+    rim=1+(rings-1)*n
+    for i in range(n):
+        a=rim+i;b=rim+(i+1)%n
+        faces.append((a,b,b+count,a+count))
+    data=bpy.data.meshes.new(name+' surface');data.from_pydata(verts,[],faces);data.update()
+    # Recalculate orientation before assigning optional vertex colours.
+    bm=bmesh.new();bm.from_mesh(data);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(data);bm.free()
+    obj=bpy.data.objects.new('ArtistE '+name,data);scene.collection.objects.link(obj)
+    data.materials.append(material)
+    for p in data.polygons:p.use_smooth=True
+    if gradient:
+        col=data.color_attributes.new(name='CheekTint',type='FLOAT_COLOR',domain='POINT')
+        skin_col=(.85,.49,.31);rose_col=(.84,.33,.27)
+        for i,w in enumerate(weights):
+            col.data[i].color=(*[a+(b-a)*w for a,b in zip(skin_col,rose_col)],1)
+        data.color_attributes.active_color=col
+    bpy.context.view_layer.update()
+    return obj
+
+# New materials only: no changes to shared hair/skin/clothing materials.
+outline=mat('E soft espresso eyeliner',(.060,.024,.020),.73)
+sclera=mat('E warm ivory sclera',(.94,.89,.81),.57)
+iris_e=mat('E amber iris',(.25,.105,.038),.50)
+pupil_e=mat('E soft pupil',(.040,.021,.016),.50)
+glint=mat('E warm catchlight',(.98,.96,.89),.48)
+brow_e=mat('E cocoa eyebrow',(.17,.073,.035),.78)
+lip_e=mat('E warm smile',(.43,.10,.080),.70)
+cheek_e=mat('E cheek tint',(.85,.49,.31),.65)
+nodes=cheek_e.node_tree.nodes
+col_node=nodes.new('ShaderNodeVertexColor');col_node.layer_name='CheekTint'
+cheek_e.node_tree.links.new(col_node.outputs['Color'],nodes.get('Principled BSDF').inputs['Base Color'])
+for side in (-1,1):
+    label=' L' if side<0 else ' R'
+    x=side*.147
+    # Thin nested surfaces sit on the actual facial curvature. Their intentional
+    # overlaps build a single graphic eye, with a slightly heavier upper rim.
+    patch_e('Eye contour'+label,x,1.449,.092,.101,.005,.004,outline,'almond',tilt=side*.006)
+    patch_e('Sclera'+label,x,1.445,.084,.090,.010,.004,sclera,'almond',tilt=side*.006)
+    ix=x-side*.004
+    patch_e('Iris'+label,ix,1.447,.055,.070,.015,.004,iris_e)
+    patch_e('Pupil'+label,ix,1.448,.032,.048,.020,.004,pupil_e)
+    patch_e('Catchlight'+label,ix-.012,1.470,.013,.017,.025,.002,glint)
+    patch_e('Small catchlight'+label,ix+.013,1.428,.006,.008,.025,.002,glint)
+    # Tapered curved brows rather than thick tubes.
+    patch_e('Brow'+label,x,1.578,.066,.009,.005,.003,brow_e,'almond',bend=.018,tilt=side*-.004)
+    # Very shallow colour-gradient patches: no protruding cheek beads.
+    patch_e('Cheek'+label,side*.248,1.347,.057,.028,.004,.002,cheek_e,gradient=True)
+patch_e('Smile',0,1.266,.063,.011,.005,.003,lip_e,'almond',bend=-.018)
+
+after_e=snapshot_except(('ArtistE ',))
+changed=sorted(n for n in protected_d if after_e.get(n)!=protected_d[n])
+added=sorted(set(after_e)-set(protected_d))
+assert not changed and not added,{'changed':changed,'unexpected_added':added}
+feature_qa={}
+for obj in scene.objects:
+    if not obj.name.startswith('ArtistE '):continue
+    tree=bvh_for(obj);topo=topology(obj)
+    distances=[]
+    for v in obj.data.vertices:
+        p=obj.matrix_world@v.co
+        co,no,idx,d=face_tree.find_nearest(p)
+        if co is not None:distances.append((p-co).dot(no))
+    check={'topology':topo,'face_clearance_min':round(min(distances),6),
+           'face_intrusion_vertices':sum(d<-.0005 for d in distances),
+           'face_overlap_pairs':len(tree.overlap(face_tree)),
+           'hair_overlap_pairs':len(tree.overlap(hair_tree))}
+    feature_qa[obj.name]=check
+    assert not topo['nonmanifold_edges'] and not topo['degenerate_faces'],check
+    assert not check['face_intrusion_vertices'] and not check['face_overlap_pairs'] and not check['hair_overlap_pairs'],(obj.name,check)
+assert len(feature_qa)==17,feature_qa.keys()
+qa={'revision':'owner-e','base_revision':'owner-d','edit_region':'eyes, brows, cheeks and smile only',
+    'protected_meshes':len(protected_d),'protected_changed':changed,'unexpected_added':added,
+    'removed_meshes':removed_e,'features':feature_qa,'visual_review':'Required; inspect front and oblique face renders',
+    'limitations':['Static face detail surfaces; no expression rig','Eye layer overlap is intentional','Reference likeness and in-game scale not yet approved']}
+(out/'artist-qa.json').write_text(json.dumps(qa,indent=2))
+print('ARTIST_E_QA',json.dumps(qa))
+
 # Export the mesh-only asset before adding cameras/lighting. All materials are original.
 bpy.ops.object.select_all(action='DESELECT')
 meshes=[o for o in scene.objects if o.type=='MESH']
@@ -373,7 +493,7 @@ bpy.ops.wm.save_as_mainfile(filepath=str(out/'owner.blend'))
 tri=0
 for o in meshes:
     o.data.calc_loop_triangles();tri+=len(o.data.loop_triangles)
-report={'blender_version':bpy.app.version_string,'mesh_count':len(meshes),'triangles':tri,'glb_bytes':(out/'owner.glb').stat().st_size,'rigged':False,'license':'Original procedural prototype; no imported third-party assets','revision':'owner-d','quality_gate':'Visual review required; not production-approved'}
+report={'blender_version':bpy.app.version_string,'mesh_count':len(meshes),'triangles':tri,'glb_bytes':(out/'owner.glb').stat().st_size,'rigged':False,'license':'Original procedural prototype; no imported third-party assets','revision':'owner-e','quality_gate':'Visual review required; not production-approved'}
 assert report['glb_bytes']>1000 and tri>0
 (out/'report.json').write_text(json.dumps(report,indent=2))
 # Soft studio lighting and four independently rendered views.
