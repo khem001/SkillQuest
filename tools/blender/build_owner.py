@@ -728,6 +728,122 @@ for o in meshes:
 report={'blender_version':bpy.app.version_string,'mesh_count':len(meshes),'triangles':tri,'glb_bytes':(out/'owner.glb').stat().st_size,'rigged':False,'license':'Original procedural prototype; no imported third-party assets','revision':'owner-g','quality_gate':'Visual review required; not production-approved'}
 assert report['glb_bytes']>1000 and tri>0
 (out/'report.json').write_text(json.dumps(report,indent=2))
+
+# ---- H mobile candidate: independent from the editable high-detail G master ----
+# Keep owner.blend / owner.glb as the source of truth. Optimize a separate copy
+# with per-region error budgets; fall back to unchanged source meshes if needed.
+master_hashes={o.name:mesh_fingerprint(o) for o in meshes}
+mobile=[];lod_checks={}
+def triangle_count(obj):
+    obj.data.calc_loop_triangles()
+    return len(obj.data.loop_triangles)
+def sample_surface(obj):
+    obj.data.calc_loop_triangles()
+    world=[obj.matrix_world@v.co for v in obj.data.vertices]
+    for p in world:yield p
+    # Triangle centroids help detect displacement beyond retained vertices.
+    for tri in obj.data.loop_triangles:
+        a,b,c=(world[i] for i in tri.vertices)
+        yield (a+b+c)/3
+def directed_sample_error(obj,tree):
+    worst=0.;count=0
+    for point in sample_surface(obj):
+        hit,normal,index,distance=tree.find_nearest(point)
+        if hit is None:raise RuntimeError('LOD distance sample missed mesh')
+        worst=max(worst,distance);count+=1
+    return worst,count
+def clone_mobile(src):
+    obj=src.copy();obj.data=src.data.copy()
+    obj.name='Mobile '+src.name
+    scene.collection.objects.link(obj)
+    bpy.context.view_layer.update()
+    return obj
+def discard_mobile(obj):
+    data=obj.data
+    bpy.data.objects.remove(obj,do_unlink=True)
+    if not data.users:bpy.data.meshes.remove(data)
+for src in meshes:
+    total=triangle_count(src)
+    old_top=topology(src)
+    old_comp=component_metrics(src)['components']
+    old_tree=bvh_for(src)
+    old_bounds=bounds_world([src])
+    is_face=src.name.startswith(('ArtistE ','Face sculpt','Nose','Ear'))
+    is_hair=src.name.startswith(('ArtistD ','Bun','Ribbon'))
+    is_arm=src.name.startswith('ArtistF ')
+    limit=.002 if is_face else (.003 if is_hair else .004)
+    # Preserve vertex-painted cheeks, very small details, and their materials.
+    colored=bool(len(src.data.color_attributes))
+    ratios=([.18,.30,.48,.70] if is_face or is_arm else
+            [.22,.36,.55,.75] if is_hair else [.35,.55,.75])
+    attempts=[];chosen=None
+    if total>=400 and not colored:
+        for ratio in ratios:
+            obj=clone_mobile(src)
+            bpy.ops.object.select_all(action='DESELECT')
+            obj.select_set(True);bpy.context.view_layer.objects.active=obj
+            mod=obj.modifiers.new('Measured mobile geometry reduction','DECIMATE')
+            mod.decimate_type='COLLAPSE';mod.ratio=ratio
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+            bpy.context.view_layer.update()
+            top=topology(obj)
+            components=component_metrics(obj)['components']
+            a,n1=directed_sample_error(src,bvh_for(obj))
+            b,n2=directed_sample_error(obj,old_tree)
+            bounds_delta=max(abs(x-y) for old,new in zip(old_bounds,bounds_world([obj])) for x,y in zip(old,new))
+            material_ok=[m.name if m else '' for m in src.data.materials]==[m.name if m else '' for m in obj.data.materials]
+            passed=(triangle_count(obj)<total and
+                    top['nonmanifold_edges']<=old_top['nonmanifold_edges'] and
+                    top['degenerate_faces']<=old_top['degenerate_faces'] and
+                    components==old_comp and max(a,b,bounds_delta)<=limit and material_ok)
+            record={'ratio':ratio,'triangles':triangle_count(obj),'source_to_candidate':round(a,7),
+                    'candidate_to_source':round(b,7),'bounds_delta':round(bounds_delta,7),
+                    'samples':n1+n2,'topology':top,'components':components,
+                    'materials_preserved':material_ok,'passed':passed}
+            attempts.append(record)
+            if passed:chosen=obj;break
+            discard_mobile(obj)
+    if chosen is None:
+        chosen=clone_mobile(src)
+        reason='vertex_color_preservation' if colored else ('small_detail' if total<400 else 'error_or_topology_budget')
+        selected={'ratio':1.,'triangles':total,'source_to_candidate':0.,'candidate_to_source':0.,
+                  'bounds_delta':0.,'materials_preserved':True,'passed':True,'fallback':reason}
+    else:selected=attempts[-1]
+    lod_checks[src.name]={'source_triangles':total,'error_budget_model_units':limit,
+                         'selected':selected,'attempts':attempts}
+    mobile.append(chosen)
+assert len(mobile)==len(meshes)
+assert all(mesh_fingerprint(o)==master_hashes[o.name] for o in meshes)
+bpy.ops.object.select_all(action='DESELECT')
+for o in mobile:o.select_set(True)
+mobile_path=out/'owner-mobile.glb'
+bpy.ops.export_scene.gltf(filepath=str(mobile_path),export_format='GLB',use_selection=True,export_apply=True)
+# Verify the separate export is a well-formed GLB container with mesh primitives.
+raw=mobile_path.read_bytes()
+magic,version,declared=struct.unpack_from('<4sII',raw)
+assert magic==b'glTF' and version==2 and declared==len(raw)
+chunk_len,chunk_type=struct.unpack_from('<I4s',raw,12)
+assert chunk_type==b'JSON' and 20+chunk_len<=len(raw)
+doc=json.loads(raw[20:20+chunk_len].decode('utf-8'))
+assert doc.get('meshes') and all(p.get('attributes',{}).get('POSITION') is not None
+    for m in doc['meshes'] for p in m['primitives'])
+mobile_tri=sum(triangle_count(o) for o in mobile)
+target=80000
+lod_report={'revision':'owner-h-mobile-candidate','source_revision':'owner-g',
+    'source_triangles':tri,'candidate_triangles':mobile_tri,'target_triangles':target,
+    'target_met':mobile_tri<=target,'reduction_pct':round(100*(1-mobile_tri/tri),2),
+    'source_glb_bytes':report['glb_bytes'],'candidate_glb_bytes':len(raw),
+    'source_mesh_count':len(meshes),'candidate_mesh_count':len(mobile),
+    'source_geometry_unchanged':True,'per_mesh':lod_checks,
+    'limitations':['Sampled geometric distances, not a proof of identical surface or appearance',
+                   'Visual comparison, skinning, material appearance and real mobile FPS still required',
+                   'Target is experimental; the master remains intact']}
+(out/'mobile-qa.json').write_text(json.dumps(lod_report,indent=2))
+report['mobile_candidate']={k:v for k,v in lod_report.items() if k!='per_mesh'}
+print('ARTIST_H_LOD',json.dumps(report['mobile_candidate']),flush=True)
+# Keep the master visible for its existing review renders.
+for o in mobile:o.hide_render=True
+
 # Soft studio lighting and four independently rendered views.
 ground=mat('Studio backdrop',(.69,.57,.66))
 bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.003));assign(bpy.context.object,'Backdrop',ground)
@@ -752,4 +868,13 @@ scene.render.filepath=str(out/'face-closeup.png');bpy.ops.render.render(write_st
 d.ortho_scale=1.26
 cam.location=(1.6,-5,1.1);aim(cam,(0,0,.70))
 scene.render.filepath=str(out/'body-closeup.png');bpy.ops.render.render(write_still=True)
+# Matched viewpoints and render settings for the mobile candidate.
+for o in meshes:o.hide_render=True
+for o in mobile:o.hide_render=False
+d.ortho_scale=2.85
+for name,deg in [('front',0),('three-quarter',35)]:
+    a=math.radians(deg);cam.location=(math.sin(a)*5,-math.cos(a)*5,2.1);aim(cam,(0,0,1.08));scene.render.filepath=str(out/('mobile-'+name+'.png'));bpy.ops.render.render(write_still=True)
+d.ortho_scale=1.25
+cam.location=(0,-5,1.65);aim(cam,(0,0,1.60))
+scene.render.filepath=str(out/'mobile-face-closeup.png');bpy.ops.render.render(write_still=True)
 print('ASSET_REPORT',json.dumps(report))
