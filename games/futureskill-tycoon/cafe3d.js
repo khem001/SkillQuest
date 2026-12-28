@@ -32,7 +32,7 @@ function contact(x,z,rx,rz,p=root,y=.18){const o=mesh(cached("contact",()=>new T
 function group(x,y,z,p=root){const g=new T.Group();g.position.set(x,y,z);p.add(g);return g}
 function line(points,c,r,p=root){const curve=new T.CatmullRomCurve3(points.map(v=>new T.Vector3(...v)));return mesh(new T.TubeGeometry(curve,16,r,7,false),c,0,0,0,p)}
 function textPlane(text,w,h,fg,bg,x,y,z,p=root){const c=document.createElement("canvas");c.width=768;c.height=256;const q=c.getContext("2d");q.fillStyle=bg;q.fillRect(0,0,768,256);q.fillStyle=fg;q.textAlign="center";q.textBaseline="middle";q.font="bold 74px Georgia";q.fillText(text,384,125,700);const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;const o=mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tx}),x,y,z,p);o.castShadow=false;return o}
-scene.add(new T.HemisphereLight("#fff5e6","#9b809f",1.65));const sun=new T.DirectionalLight("#ffe0ae",2.6);sun.position.set(-4,10,6);sun.castShadow=true;sun.shadow.mapSize.set(innerWidth<650?1024:2048,innerWidth<650?1024:2048);Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:.5,far:28});sun.shadow.normalBias=.025;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun);
+scene.add(new T.HemisphereLight("#fff5e6","#9b809f",1.65));const sun=new T.DirectionalLight("#ffe0ae",2.6);sun.position.set(-4,10,6);sun.castShadow=true;sun.shadow.mapSize.set(innerWidth<650?768:1536,innerWidth<650?768:1536);Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:.5,far:28});sun.shadow.normalBias=.025;sun.shadow.bias=-.00015;sun.shadow.radius=3;scene.add(sun);
 const fill=new T.DirectionalLight("#d5c9ff",.85);fill.position.set(7,5,-5);scene.add(fill);
 const base=rounded(11.5,.48,9.5,.2,"#b69fba",0,-.3,0);rounded(11.25,.22,9.25,.09,"#f1d5aa",0,-.02,0);
 for(let row=0;row<18;row++){const z=-4.42+row*.52;for(let i=0;i<5;i++){const x=-4.48+i*2.24;box(2.21,.045,.494,tinted(["#d8a26d","#dfad78","#d9a671","#e5b985","#d29d69"][(i*3+row*7)%5]),x,.115,z)}}
@@ -143,18 +143,41 @@ const guest2=person(-3.85,1.65,.95,{hair:"#75523f",shirt:"#94ac8b",glasses:true,
 const guest3=person(3.72,2.48,.30,{hair:"#ac7756",shirt:"#e4b5a2",bun:true,sitting:true,scale:1.12});
 guest2.g.position.y=.45;guest3.g.position.y=.45;contact(-.65,2.4,1.0,.8);contact(.4,-.65,1.0,.8);
 const steam=[];for(let i=0;i<5;i++){const puff=ball(.045,.065,.045,new T.MeshBasicMaterial({color:"#fff8eb",transparent:true,opacity:.35,depthWrite:false}),2.1,2.1,-1.6);puff.castShadow=false;steam.push(puff)}
+// Merge static geometry by material within each rigid group, preserving all interactive parts.
+function batch(parent, exclusions=new Set()){
+  parent.updateWorldMatrix(true,true);const inv=new T.Matrix4().copy(parent.matrixWorld).invert();const buckets=new Map();
+  function walk(o){if(exclusions.has(o))return;if(o.isMesh&&o.material&&!Array.isArray(o.material)&&!o.material.transparent){const key=[o.material.uuid,o.castShadow?1:0,o.receiveShadow?1:0].join(":");if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(o)}for(const c of o.children.slice())walk(c)}
+  for(const c of parent.children.slice())walk(c);
+  const pt=new T.Vector3(),nm=new T.Vector3();
+  let saved=0;
+  for(const list of buckets.values()){if(list.length<2)continue;
+    let nv=0,ni=0;for(const o of list){nv+=o.geometry.attributes.position.count;ni+=o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count}
+    const pos=new Float32Array(nv*3),norm=new Float32Array(nv*3),uv=new Float32Array(nv*2),idx=new Uint32Array(ni);let v=0,ind=0;
+    for(const o of list){const geo=o.geometry,pa=geo.attributes.position,na=geo.attributes.normal,ua=geo.attributes.uv;const m=new T.Matrix4().multiplyMatrices(inv,o.matrixWorld),nmat=new T.Matrix3().getNormalMatrix(m);
+      for(let k=0;k<pa.count;k++){pt.fromBufferAttribute(pa,k).applyMatrix4(m);pos[(v+k)*3]=pt.x;pos[(v+k)*3+1]=pt.y;pos[(v+k)*3+2]=pt.z;if(na){nm.fromBufferAttribute(na,k).applyMatrix3(nmat).normalize();norm[(v+k)*3]=nm.x;norm[(v+k)*3+1]=nm.y;norm[(v+k)*3+2]=nm.z}if(ua){uv[(v+k)*2]=ua.getX(k);uv[(v+k)*2+1]=ua.getY(k)}}
+      if(geo.index){for(let k=0;k<geo.index.count;k++)idx[ind++]=v+geo.index.getX(k)}else{for(let k=0;k<pa.count;k++)idx[ind++]=v+k}v+=pa.count;
+    }
+    const geometry=new T.BufferGeometry();geometry.setAttribute("position",new T.BufferAttribute(pos,3));geometry.setAttribute("normal",new T.BufferAttribute(norm,3));geometry.setAttribute("uv",new T.BufferAttribute(uv,2));geometry.setIndex(new T.BufferAttribute(idx,1));geometry.computeBoundingSphere();
+    const merged=new T.Mesh(geometry,list[0].material);merged.castShadow=list[0].castShadow;merged.receiveShadow=list[0].receiveShadow;parent.add(merged);for(const o of list)o.removeFromParent();saved+=list.length-1;
+  }return saved
+}
+let batchSaved=0;
+for(const person of [owner,barista,guest,guest2,guest3]){batchSaved+=batch(person.head);batchSaved+=batch(person.body,new Set(person.arms));for(const arm of person.arms)batchSaved+=batch(arm);for(const foot of person.feet)batchSaved+=batch(foot)}
+batchSaved+=batch(extra);batchSaved+=batch(decor);batchSaved+=batch(fairy);batchSaved+=batch(pastry);
+batchSaved+=batch(root,new Set([extra,decor,fairy,pastry,machine,owner.g,barista.g,guest.g,guest2.g,guest3.g,...steam]));
+host.dataset.batched=String(batchSaved);renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
 const changes={extra,decor,fairy,barista:barista.g,pastry};let progress={owned:[],served:0,level:1},servingUntil=0,reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
-function sync(s){progress=s||progress;const own=new Set(progress.owned||[]);extra.visible=own.has("table");decor.visible=own.has("sign");fairy.visible=own.has("lights");barista.g.visible=true;pastry.scale.setScalar(own.has("menu")?1.05:.94);machine.children[0].material=mat(own.has("machine")?"#8f78be":"#ab92d1");guest3.g.visible=true;guest2.g.visible=true}
-function served(){servingUntil=performance.now()+950}
+function sync(s){renderer.shadowMap.needsUpdate=true;progress=s||progress;const own=new Set(progress.owned||[]);extra.visible=own.has("table");decor.visible=own.has("sign");fairy.visible=own.has("lights");barista.g.visible=true;pastry.scale.setScalar(own.has("menu")?1.05:.94);machine.children[0].material=mat(own.has("machine")?"#8f78be":"#ab92d1");guest3.g.visible=true;guest2.g.visible=true}
+function served(){servingUntil=performance.now()+950;renderer.shadowMap.needsUpdate=true}
 function size(){const w=host.clientWidth||640,h=host.clientHeight||470;renderer.setSize(w,h,false);const aspect=w/h;const half=Math.max(5.30,7.25/aspect)/zoom;camera.left=-half*aspect;camera.right=half*aspect;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();camera.position.set(Math.sin(angle)*16,9.0,Math.cos(angle)*16);camera.lookAt(target)}
 renderer.domElement.setAttribute("aria-label","ร้าน Dream Café สามมิติ");host.appendChild(renderer.domElement);
 new ResizeObserver(size).observe(host);size();
 document.getElementById("cameraLeft").onclick=()=>{angle=Math.max(.32,angle-.16);size()};
 document.getElementById("cameraRight").onclick=()=>{angle=Math.min(1.15,angle+.16);size()};
 document.getElementById("cameraZoom").onclick=()=>{zoom=zoom===1?1.23:1;size()};
-let last=0,frameCount=0;function draw(now){requestAnimationFrame(draw);if(document.hidden||now-last<25)return;last=now;const t=now*.001;const active=now<servingUntil;
+let last=0,frameCount=0;function draw(now){requestAnimationFrame(draw);if(document.hidden||now-last<33)return;last=now;const t=now*.001;const active=now<servingUntil;
 if(!reduce){owner.head.rotation.z=Math.sin(t*1.5)*.04;owner.arms[1].rotation.x=active?-.95:Math.sin(t*1.7)*.08;owner.body.position.y=.43+Math.sin(t*2)*.018;barista.arms[0].rotation.x=-.38+Math.sin(t*2.2)*.22;guest.head.rotation.y=Math.sin(t*.8)*.12;guest.body.position.y=.43+Math.sin(t*2.7)*.015;guest.g.position.x=.4+Math.sin(t*.8)*.04;guest.arms[0].rotation.x=active?-.7:0;guest2.head.rotation.z=Math.sin(t*.8)*.04;guest3.head.rotation.z=-Math.sin(t*.9)*.04;for(let i=0;i<steam.length;i++){const f=(t*.6+i*.2)%1;steam[i].position.set(2.8+Math.sin(f*3+i)*.05,2.05+f*.55,-1.7);steam[i].material.opacity=.3*(1-f)}}
-renderer.render(scene,camera);if(frameCount++===0){host.dataset.ready="true";host.closest(".scene").classList.add("webgl-ready");document.getElementById("visualStatus").textContent="3D · Dream Café";window.cafeVisual={sync,served};if(window.cafeVisualState)sync(window.cafeVisualState)}}
+if(active&&frameCount%12===0)renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);if(frameCount%90===0){host.dataset.drawCalls=String(renderer.info.render.calls);host.dataset.triangles=String(renderer.info.render.triangles)}if(frameCount++===0){host.dataset.ready="true";host.closest(".scene").classList.add("webgl-ready");document.getElementById("visualStatus").textContent="3D · Dream Café";window.cafeVisual={sync,served};if(window.cafeVisualState)sync(window.cafeVisualState)}}
 sync(progress);requestAnimationFrame(draw);
 renderer.domElement.addEventListener("webglcontextlost",e=>{e.preventDefault();host.closest(".scene").classList.remove("webgl-ready");host.dataset.ready="false";document.getElementById("visualStatus").textContent="2D · โหมดสำรอง"});
 }catch(e){host.dataset.error=String(e);console.warn("Cafe 3D fallback",e)}
