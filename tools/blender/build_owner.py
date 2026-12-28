@@ -33,7 +33,7 @@ def tube(n,pts,radii,m,depth=.1):
     spl=c.splines.new('BEZIER');spl.bezier_points.add(len(pts)-1)
     for p,v,r in zip(spl.bezier_points,pts,radii):p.co=v;p.handle_left_type='AUTO';p.handle_right_type='AUTO';p.radius=r
     o=bpy.data.objects.new(n,c);scene.collection.objects.link(o);o.data.materials.append(m)
-    bpy.context.view_layer.objects.active=o;o.select_set(True);bpy.ops.object.convert(target='MESH');o.select_set(False)
+    bpy.ops.object.select_all(action='DESELECT');bpy.context.view_layer.objects.active=o;o.select_set(True);bpy.ops.object.convert(target='MESH');o=bpy.context.object;o.select_set(False)
     return o
 # Model faces toward Blender -Y; glTF export faces +Z.
 # A stylized silhouette, asymmetrical sculpted locks and carefully placed face details.
