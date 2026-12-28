@@ -20,8 +20,9 @@ jobs:
       - name: Install Blender from Ubuntu
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends blender
+          sudo apt-get install -y --no-install-recommends blender python3-numpy python3-pil
           blender --version
+          blender -b --python-exit-code 1 --python-expr "import numpy; print('NumPy:', numpy.__version__); import io_scene_gltf2; print('glTF add-on available')"
       - name: Build original asset and render four views
         run: blender -b -t 4 --python-exit-code 1 --python tools/blender/build_owner.py -- out/owner
       - name: Validate GLB and preview outputs
