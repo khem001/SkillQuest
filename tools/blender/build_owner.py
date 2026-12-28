@@ -385,7 +385,11 @@ def area(n,loc,power,size,color):
     d=bpy.data.lights.new(n,'AREA');d.energy=power;d.shape='DISK';d.size=size;d.color=color;o=bpy.data.objects.new(n,d);scene.collection.objects.link(o);o.location=loc;aim(o,(0,0,1.1))
 area('Warm key',(-3,-4,5),450,4,(1,.82,.65));area('Soft fill',(4,-2,3),240,3,(.78,.83,1));area('Rim',(1,3,4),390,3,(1,.8,.7))
 d=bpy.data.cameras.new('Camera');cam=bpy.data.objects.new('Camera',d);scene.collection.objects.link(cam);scene.camera=cam;d.type='ORTHO';d.ortho_scale=2.85
-scene.render.engine='CYCLES';scene.cycles.samples=96;scene.cycles.use_denoising=True;scene.cycles.use_adaptive_sampling=True;scene.cycles.adaptive_threshold=.04;scene.render.resolution_x=768;scene.render.resolution_y=768;scene.render.resolution_percentage=100;scene.render.image_settings.file_format='PNG'
+scene.render.engine='CYCLES';scene.cycles.samples=128;scene.cycles.use_denoising=False;scene.cycles.use_adaptive_sampling=True;scene.cycles.adaptive_threshold=.025;scene.render.resolution_x=768;scene.render.resolution_y=768;scene.render.resolution_percentage=100;scene.render.image_settings.file_format='PNG'
+# Ubuntu Blender package is built without OpenImageDenoiser. Keep full
+# preview resolution and compensate with more samples and stricter noise threshold.
+report['render_settings']={'engine':'CYCLES','samples':128,'denoising':False,'adaptive_threshold':.025,'resolution':[768,768]}
+(out/'report.json').write_text(json.dumps(report,indent=2))
 for name,deg in [('front',0),('three-quarter',35),('side',90),('back',180)]:
     a=math.radians(deg);cam.location=(math.sin(a)*5,-math.cos(a)*5,2.1);aim(cam,(0,0,1.08));scene.render.filepath=str(out/(name+'.png'));bpy.ops.render.render(write_still=True)
 # Additional close-up for hairline, eye and face review.
