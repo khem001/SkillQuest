@@ -1,0 +1,49 @@
+name: FutureSkill Blender asset pipeline
+on:
+  push:
+    branches: ['feature/futureskill-tycoon']
+    paths:
+      - 'tools/blender/**'
+      - '.github/workflows/futureskill-asset-pipeline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: futureskill-blender-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  owner:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender from Ubuntu
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends blender
+          blender --version
+      - name: Build original asset and render four views
+        run: blender -b -t 4 --python-exit-code 1 --python tools/blender/build_owner.py -- out/owner
+      - name: Validate GLB and preview outputs
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, struct
+          p=pathlib.Path('out/owner')
+          data=(p/'owner.glb').read_bytes()
+          magic,version,length=struct.unpack('<4sII',data[:12])
+          assert magic==b'glTF' and version==2 and length==len(data)
+          size,kind=struct.unpack('<I4s',data[12:20])
+          assert kind==b'JSON'
+          doc=json.loads(data[20:20+size])
+          assert doc.get('meshes') and doc.get('materials')
+          for n in ('front','three-quarter','side','back'):
+              assert (p/(n+'.png')).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+          assert (p/'owner.blend').stat().st_size>1000
+          print((p/'report.json').read_text())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dream-cafe-owner-blender
+          path: out/owner/
+          if-no-files-found: error
+          retention-days: 14
