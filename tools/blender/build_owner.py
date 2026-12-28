@@ -237,6 +237,132 @@ qa.update({'revision':'owner-c','base_revision':'owner-b','edit_region':'scalp/f
 (out/'artist-qa.json').write_text(json.dumps(qa,indent=2))
 print('ARTIST_QA',json.dumps(qa))
 
+
+# ---- Revision D: preserve C and refine only the scalp/fringe ----
+# C's render shows a helmet-like silhouette and partly concealed brows/ears.
+# Keep the same character, bun, ribbon and facial features; sculpt a directional
+# asymmetrical hairline with broad tapered locks and a subtle secondary flow.
+(out/'artist-qa-c.json').write_text(json.dumps(qa,indent=2))
+base_c=out/'owner-base-c.blend'
+bpy.ops.wm.save_as_mainfile(filepath=str(base_c))
+bpy.ops.wm.open_mainfile(filepath=str(base_c))
+scene=bpy.context.scene
+c_region=('ArtistC sculpted swept hair',)
+protected_c=snapshot_except(c_region)
+assert len(remove_region(c_region))==1
+face=bpy.data.objects['Face sculpt']
+face_tree=bvh_for(face)
+features={o.name:bvh_for(o) for o in scene.objects
+          if o.type=='MESH' and o.name.startswith(('Ear','Brow','Eye white','Iris','Pupil','Upper eyelid','Catchlight','Small catchlight'))}
+assert features and len(protected_c)>0
+
+def smoothstep(x):
+    x=max(0.,min(1.,x))
+    return x*x*(3.-2.*x)
+
+def build_d_hair(lift):
+    n=160; rows=72; vertices=[]; polygons=[]
+    count=1+n*rows
+    def surface(a,t,u,inner):
+        z=math.cos(t); sn=math.sin(t)
+        x=sn*math.sin(a); y=-sn*math.cos(a)
+        cheek=1+.055*math.exp(-((z+.12)*4)**2)
+        chin=1-.15*(abs(z)-.35) if z<-.35 else 1
+        p=Vector((x*.437*cheek*chin,-.005+y*.371,1.43+z*.438))
+        normal=Vector((x,y,z)).normalized()
+        front=smoothstep((math.cos(a)+.15)/1.15)
+        # Flow from an off-centre part into wider left/right sweeping locks.
+        phase=7*a-2.7*u+1.25*math.sin(a+.75*u)
+        broad=(.5+.5*math.cos(phase))**1.6
+        fine=(.5+.5*math.cos(2*phase+.45))**2
+        root=smoothstep(u/.16)
+        tip=1-smoothstep((u-.73)/.27)
+        body=root*tip
+        # Lower inner layer follows head clearance; exterior has broad volume
+        # and a gently feathered edge instead of a hard, uniform helmet rim.
+        base=.021+.005*root
+        thickness=.018+.020*body+.038*broad*body+.005*fine*body
+        thickness+=.007*front*body
+        thickness*=1-.40*smoothstep((u-.83)/.17)
+        offset=base if inner else base+thickness
+        return p+normal*offset
+    for inner in (False,True):
+        vertices.append(tuple(surface(0,0,0,inner)))
+        for j in range(1,rows+1):
+            u=j/rows
+            for i in range(n):
+                a=math.tau*i/n
+                ca=math.cos(a); sa=math.sin(a)
+                rear=smoothstep((-ca-.08)/.92)
+                front=smoothstep((ca+.10)/1.10)
+                # Front is above the brow, sides open above the ears, nape
+                # remains long behind. Unequal scallops indicate individual locks.
+                end=1.10+.13*abs(sa)+.98*rear
+                end+=front*(.052*math.cos(7*a+.4)+.045*math.sin(2*a-.7))
+                end-=.085*front*math.exp(-((math.atan2(sa,ca)+.36)/.22)**2)
+                end-=lift*(1-rear)
+                vertices.append(tuple(surface(a,u*end,u,inner)))
+        base=0 if not inner else count
+        for i in range(n):
+            polygons.append((base,base+1+i,base+1+(i+1)%n))
+        for j in range(rows-1):
+            for i in range(n):
+                k=base+1+j*n+i; b=base+1+j*n+(i+1)%n
+                polygons.append((k,k+n,b+n,b))
+    rim=1+(rows-1)*n
+    for i in range(n):
+        a=rim+i;b=rim+(i+1)%n
+        polygons.append((a,b,b+count,a+count))
+    data=bpy.data.meshes.new('Hair D swept sculpted double shell')
+    data.from_pydata(vertices,[],polygons);data.update()
+    bm=bmesh.new();bm.from_mesh(data)
+    bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+    bm.to_mesh(data);bm.free()
+    obj=bpy.data.objects.new('ArtistD sculpted swept hair',data)
+    scene.collection.objects.link(obj)
+    data.materials.append(bpy.data.materials['Chestnut'])
+    for poly in data.polygons:poly.use_smooth=True
+    bpy.context.view_layer.update()
+    return obj
+
+attempts=[]
+for lift in (0.,.045,.09,.135,.18):
+    obj=build_d_hair(lift)
+    tree=bvh_for(obj)
+    distances=[]
+    for v in obj.data.vertices:
+        p=obj.matrix_world@v.co
+        co,no,idx,d=face_tree.find_nearest(p)
+        if co is not None:distances.append((p-co).dot(no))
+    topo=topology(obj)
+    collisions={name:len(tree.overlap(other)) for name,other in features.items()}
+    collisions={k:v for k,v in collisions.items() if v}
+    metrics={'lift_radians':lift,'topology':topo,'face_clearance_min':round(min(distances),6),
+             'face_intrusion_vertices':sum(d<-.002 for d in distances),
+             'face_triangle_overlap_pairs':len(tree.overlap(face_tree)),
+             'feature_triangle_overlap_pairs':collisions,'sampled_vertices':len(distances)}
+    attempts.append(metrics)
+    if (not topo['nonmanifold_edges'] and not topo['degenerate_faces']
+        and min(distances)>.005 and not metrics['face_triangle_overlap_pairs']
+        and not collisions):
+        break
+    mesh_data=obj.data
+    bpy.data.objects.remove(obj,do_unlink=True)
+    bpy.data.meshes.remove(mesh_data)
+else:
+    raise RuntimeError('D hair failed protected feature clearance: '+json.dumps(attempts))
+after_d=snapshot_except(('ArtistD sculpted swept hair',))
+changed=sorted(n for n in protected_c if after_d.get(n)!=protected_c[n])
+added=sorted(set(after_d)-set(protected_c))
+assert not changed and not added,{'changed':changed,'unexpected_added':added}
+qa={'revision':'owner-d','base_revision':'owner-c','edit_region':'scalp/fringe only; bun and ribbon preserved',
+    'protected_meshes':len(protected_c),'protected_changed':changed,'unexpected_added':added,
+    'protected_feature_meshes':sorted(features),'selected':metrics,'attempts':attempts,
+    'visual_review':'Required; geometry checks do not establish reference likeness',
+    'limitations':['Static pose only; no rig or animation approval','Intentional bun/ribbon junction not collision-gated']}
+(out/'artist-qa.json').write_text(json.dumps(qa,indent=2))
+print('ARTIST_D_QA',json.dumps(qa))
+
 # Export the mesh-only asset before adding cameras/lighting. All materials are original.
 bpy.ops.object.select_all(action='DESELECT')
 meshes=[o for o in scene.objects if o.type=='MESH']
@@ -247,7 +373,7 @@ bpy.ops.wm.save_as_mainfile(filepath=str(out/'owner.blend'))
 tri=0
 for o in meshes:
     o.data.calc_loop_triangles();tri+=len(o.data.loop_triangles)
-report={'blender_version':bpy.app.version_string,'mesh_count':len(meshes),'triangles':tri,'glb_bytes':(out/'owner.glb').stat().st_size,'rigged':False,'license':'Original procedural prototype; no imported third-party assets','revision':'owner-c','quality_gate':'Visual review required; not production-approved'}
+report={'blender_version':bpy.app.version_string,'mesh_count':len(meshes),'triangles':tri,'glb_bytes':(out/'owner.glb').stat().st_size,'rigged':False,'license':'Original procedural prototype; no imported third-party assets','revision':'owner-d','quality_gate':'Visual review required; not production-approved'}
 assert report['glb_bytes']>1000 and tri>0
 (out/'report.json').write_text(json.dumps(report,indent=2))
 # Soft studio lighting and four independently rendered views.
@@ -259,7 +385,7 @@ def area(n,loc,power,size,color):
     d=bpy.data.lights.new(n,'AREA');d.energy=power;d.shape='DISK';d.size=size;d.color=color;o=bpy.data.objects.new(n,d);scene.collection.objects.link(o);o.location=loc;aim(o,(0,0,1.1))
 area('Warm key',(-3,-4,5),450,4,(1,.82,.65));area('Soft fill',(4,-2,3),240,3,(.78,.83,1));area('Rim',(1,3,4),390,3,(1,.8,.7))
 d=bpy.data.cameras.new('Camera');cam=bpy.data.objects.new('Camera',d);scene.collection.objects.link(cam);scene.camera=cam;d.type='ORTHO';d.ortho_scale=2.85
-scene.render.engine='CYCLES';scene.cycles.samples=64;scene.cycles.use_denoising=False;scene.cycles.use_adaptive_sampling=True;scene.cycles.adaptive_threshold=.04;scene.render.resolution_x=512;scene.render.resolution_y=512;scene.render.resolution_percentage=100;scene.render.image_settings.file_format='PNG'
+scene.render.engine='CYCLES';scene.cycles.samples=96;scene.cycles.use_denoising=True;scene.cycles.use_adaptive_sampling=True;scene.cycles.adaptive_threshold=.04;scene.render.resolution_x=768;scene.render.resolution_y=768;scene.render.resolution_percentage=100;scene.render.image_settings.file_format='PNG'
 for name,deg in [('front',0),('three-quarter',35),('side',90),('back',180)]:
     a=math.radians(deg);cam.location=(math.sin(a)*5,-math.cos(a)*5,2.1);aim(cam,(0,0,1.08));scene.render.filepath=str(out/(name+'.png'));bpy.ops.render.render(write_still=True)
 # Additional close-up for hairline, eye and face review.
